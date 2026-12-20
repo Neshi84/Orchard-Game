@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" uid="uid://blqlncsgp7iya" path="res://assets/barrel_platform.png" id="1_timber"]
+
+[node name="BarrelPlatform" type="Node2D"]
+
+[node name="Timber" type="NinePatchRect" parent="."]
+texture_filter = 4
+offset_left = -216.315
+offset_top = -8.0
+offset_right = 1664.685
+offset_bottom = 947.0
+scale = Vector2(0.23, 0.2)
+mouse_filter = 2
+texture = ExtResource("1_timber")
+region_rect = Rect2(0, 140, 1881, 640)
+patch_margin_top = 310
+patch_margin_bottom = 95
+
+[node name="Slots" type="Node2D" parent="."]
+
+[node name="Left" type="Marker2D" parent="Slots"]
+position = Vector2(-120, 0)
+
+[node name="Middle" type="Marker2D" parent="Slots"]
+
+[node name="Right" type="Marker2D" parent="Slots"]
+position = Vector2(120, 0)

@@ -8,13 +8,24 @@ extends Node2D
 @export var pig_visit_max: float = 34.0
 @export var fox_scene: PackedScene
 @export var hedgehog_scene: PackedScene
+@export_range(1, 99) var platform_cost := 5
+@export_range(1, 99) var barrel_cost := 5
 
 const MAX_ORDER_QUANTITY := 10
 const WORLD_TILE_WIDTH := 1920.0
 const CAMERA_SCRIPT := preload("res://scripts/WorldCamera.gd")
+const BARREL_SCENE := preload("res://scenes/Barrel.tscn")
+const PLATFORM_SCENE := preload("res://scenes/BarrelPlatform.tscn")
+const BARRELS_PER_ROW := 3
+const MAX_PLATFORMS := 2
+const ROW_HEIGHT := 180.0
 
 @onready var trees: Array = [$Tree, $PlumTree, $PearTree]
 @onready var barrels: Array = [$Barrel, $Barrel2, $Barrel3]
+@onready var platforms: Node2D = $BarrelPlatforms
+@onready var buy_button: Button = $BuyBarrel
+@onready var buy_price: Label = $BuyBarrel/Price/Amount
+@onready var _shop_start_y := buy_button.position.y
 @onready var still = $Still
 @onready var robot_helper = $RobotHelper
 @onready var bottle_crate = $BottleCrate
@@ -45,6 +56,7 @@ var gold := 0:
 		gold = value
 		if is_node_ready():
 			gold_count.text = str(gold)
+			_update_barrel_shop()
 			for station in _stills:
 				station.set_available_coins(gold)
 
@@ -54,6 +66,8 @@ func _ready() -> void:
 		tree.accept_fruit = _route_fruit
 	for barrel in barrels:
 		barrel.accept_batch = still.start_distilling
+	buy_button.pressed.connect(_buy_barrel_upgrade)
+	_update_barrel_shop()
 	robot_helper.find_fruit = _find_robot_fruit
 	robot_helper.can_collect = _can_robot_collect
 	still.bottle_crate = bottle_crate
@@ -98,6 +112,51 @@ func _setup_world_navigation() -> void:
 	)
 	controls.add_child(follow_button)
 
+func _needs_platform() -> bool:
+	return barrels.size() == (platforms.get_child_count() + 1) * BARRELS_PER_ROW
+
+func _update_barrel_shop() -> void:
+	var needs_platform := _needs_platform()
+	buy_button.visible = not (needs_platform and platforms.get_child_count() >= MAX_PLATFORMS)
+	if not buy_button.visible:
+		return
+	var cost := platform_cost if needs_platform else barrel_cost
+	buy_button.position.y = _shop_start_y - platforms.get_child_count() * ROW_HEIGHT
+	if needs_platform:
+		buy_button.text = "Buy platform"
+		buy_button.icon = preload("res://assets/barrel_platform.png")
+		buy_button.tooltip_text = "Add space for three barrels"
+	else:
+		buy_button.text = "Buy barrel"
+		buy_button.icon = preload("res://assets/barrel.png")
+		buy_button.tooltip_text = "Place a barrel in the next open spot"
+	buy_price.text = str(cost)
+	buy_button.disabled = gold < cost
+	buy_button.mouse_default_cursor_shape = Control.CURSOR_ARROW if buy_button.disabled else Control.CURSOR_POINTING_HAND
+	if buy_button.disabled:
+		buy_button.tooltip_text += "\nNeed %d more gold" % (cost - gold)
+
+func _buy_barrel_upgrade() -> void:
+	if _needs_platform():
+		if platforms.get_child_count() >= MAX_PLATFORMS or not _purchase_upgrade(platform_cost):
+			return
+		var platform := PLATFORM_SCENE.instantiate()
+		platform.position.y = -(platforms.get_child_count() + 1) * ROW_HEIGHT
+		platforms.add_child(platform)
+	else:
+		if not _purchase_upgrade(barrel_cost):
+			return
+		var slots := platforms.get_child(-1).get_node("Slots")
+		var slot := slots.get_child(barrels.size() % BARRELS_PER_ROW)
+		var barrel = BARREL_SCENE.instantiate()
+		# Match the ground row's offset from its standing surface to the barrel origin.
+		barrel.position = $Barrel2.position - platforms.position
+		barrel.capacity = $Barrel.capacity
+		barrel.accept_batch = still.start_distilling
+		slot.add_child(barrel)
+		barrels.append(barrel)
+	_update_barrel_shop()
+
 func _schedule_pig_visit() -> void:
 	pig_visit_timer.start(randf_range(pig_visit_min, pig_visit_max))
 
@@ -138,9 +197,14 @@ func _schedule_fox_visit() -> void:
 	fox_visit_timer.start(randf_range(22.0, 40.0))
 
 func _on_fox_visit_timeout() -> void:
+	# Cross the top row from left to right, landing on the deck in empty slots.
 	var perches: Array[Marker2D] = []
-	for barrel in barrels:
-		perches.append(barrel.get_node("FoxPerch"))
+	for column in BARRELS_PER_ROW:
+		var index := platforms.get_child_count() * BARRELS_PER_ROW + column
+		if index < barrels.size():
+			perches.append(barrels[index].get_node("FoxPerch"))
+		else:
+			perches.append(platforms.get_child(-1).get_node("Slots").get_child(column))
 
 	var fox = fox_scene.instantiate()
 	fox.position = fox_entrance.position

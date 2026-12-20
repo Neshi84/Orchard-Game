@@ -258,7 +258,7 @@ func _update_boilers() -> void:
 		_upgrade_button.tooltip_text = "Add a boiler segment for %d coins" % UPGRADE_COSTS[boiler_count - 1]
 	var rise := (boiler_count - 1) * 81.0
 	_boiler_cap.position = Vector2(-123.9, -86.85 - rise)
-	_upgrade_button.position = Vector2(-300, -146 - rise)
+	_upgrade_button.position = Vector2(-192, -207 - rise)
 	_extension_pipe.points = PackedVector2Array([Vector2(-121.5, -123 - rise), Vector2(-121.5, -141 - rise), Vector2(43.5, -141 - rise), Vector2(43.5, -124.2)])
 	for lining in _extension_pipe.get_children():
 		lining.points = _extension_pipe.points
