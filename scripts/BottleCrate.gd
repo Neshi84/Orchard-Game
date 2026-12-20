@@ -6,6 +6,11 @@ var _next_slot := 0
 @onready var opening: Marker2D = $Opening
 @onready var in_transit: Node2D = $InTransit
 
+func show_clockwork_crate() -> void:
+	$Sprite2D.hide()
+	$FrontSlats.hide()
+	$Clockwork.show()
+
 func reserve_slot(bottle: Node2D) -> Marker2D:
 	var slot := slots.get_child(_next_slot) as Marker2D
 	_next_slot = (_next_slot + 1) % slots.get_child_count()

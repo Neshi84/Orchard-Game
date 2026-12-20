@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/BenchConveyor.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/bench_conveyor.png" id="2_clockwork"]
+[ext_resource type="Shader" path="res://assets/bench_conveyor.gdshader" id="3_motion"]
+[ext_resource type="Texture2D" path="res://assets/still_workshop_tall.png" id="4_workshop"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_motion"]
+resource_local_to_scene = true
+shader = ExtResource("3_motion")
+shader_parameter/travel = 0.0
+
+[node name="Conveyor" type="Node2D"]
+texture_filter = 4
+script = ExtResource("1_script")
+
+[node name="Drive" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_motion")
+position = Vector2(-20.5, 70.9)
+scale = Vector2(0.162, 0.217)
+texture = ExtResource("2_clockwork")
+centered = false
+region_enabled = true
+region_rect = Rect2(90, 385, 1430, 298)
+
+[node name="Workshop" type="Polygon2D" parent="."]
+position = Vector2(-230.4, -153.6)
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("4_workshop")
+polygon = PackedVector2Array(0, 350, 1536, 350, 1536, 751, 715, 751, 715, 1024, 0, 1024)
+
+[node name="Belt" type="Polygon2D" parent="."]
+material = SubResource("ShaderMaterial_motion")
+position = Vector2(80.71, 28.385)
+scale = Vector2(0.11815, 0.12415)
+texture = ExtResource("2_clockwork")
+polygon = PackedVector2Array(60, 100, 1630, 100, 1630, 289, 1601, 322, 1550, 336, 1482, 330, 1444, 318, 251, 318, 211, 330, 137, 330, 72, 306, 60, 270)
+
+[node name="Exit" type="Marker2D" parent="."]
+position = Vector2(265, 49)

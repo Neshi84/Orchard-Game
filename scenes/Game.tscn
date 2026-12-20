@@ -23,6 +23,7 @@
 [ext_resource type="Script" path="res://scripts/PauseMenu.gd" id="21_pause_menu"]
 [ext_resource type="PackedScene" path="res://scenes/RobotHelper.tscn" id="22_robot"]
 [ext_resource type="Texture2D" uid="uid://blqlncsgp7iya" path="res://assets/barrel_platform.png" id="23_platform"]
+[ext_resource type="Texture2D" path="res://assets/bench_conveyor.png" id="24_clockwork"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kvl6k"]
 size = Vector2(1665.2362, 10.566528)
@@ -239,6 +240,25 @@ script = ExtResource("18_crate_script")
 [node name="Sprite2D" type="Sprite2D" parent="BottleCrate"]
 scale = Vector2(0.106, 0.106)
 texture = ExtResource("17_crate")
+
+[node name="Clockwork" type="Node2D" parent="BottleCrate"]
+visible = false
+texture_filter = 4
+position = Vector2(-55.8, -25.6)
+scale = Vector2(0.184065, 0.166753)
+
+[node name="Back" type="Polygon2D" parent="BottleCrate/Clockwork"]
+texture = ExtResource("24_clockwork")
+polygon = PackedVector2Array(0, 96, 24, 86, 73, 30, 87, 0, 615, 0, 615, 120, 0, 120)
+uv = PackedVector2Array(1527, 396, 1551, 386, 1600, 330, 1614, 300, 2142, 300, 2142, 420, 1527, 420)
+
+[node name="Front" type="Sprite2D" parent="BottleCrate/Clockwork"]
+z_index = 2
+position = Vector2(0, 96)
+texture = ExtResource("24_clockwork")
+centered = false
+region_enabled = true
+region_rect = Rect2(1527, 396, 615, 292)
 
 [node name="Opening" type="Marker2D" parent="BottleCrate"]
 position = Vector2(-12, -25)

@@ -10,14 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/PearSchnappsBottle.tscn" id="8_pear_bottle"]
 [ext_resource type="AudioStream" path="res://assets/audio/liquid_pour.wav" id="9_pour_sound"]
 [ext_resource type="AudioStream" path="res://assets/audio/bottle_clink.wav" id="11_clink_sound"]
-[ext_resource type="Script" path="res://scripts/BenchConveyor.gd" id="12_conveyor"]
-[ext_resource type="Texture2D" path="res://assets/bench_conveyor.png" id="13_conveyor_art"]
-[ext_resource type="Shader" path="res://assets/bench_conveyor.gdshader" id="14_conveyor_motion"]
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_conveyor"]
-resource_local_to_scene = true
-shader = ExtResource("14_conveyor_motion")
-shader_parameter/travel = 0.0
+[ext_resource type="PackedScene" path="res://scenes/BenchConveyor.tscn" id="12_conveyor"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_cf84v"]
 atlas = ExtResource("4_177eh")
@@ -195,21 +188,8 @@ pear_bottle_scene = ExtResource("8_pear_bottle")
 scale = Vector2(0.3, 0.3)
 texture = ExtResource("5_workshop")
 
-[node name="Conveyor" type="Node2D" parent="."]
+[node name="Conveyor" parent="." instance=ExtResource("12_conveyor")]
 visible = false
-position = Vector2(88, 46)
-script = ExtResource("12_conveyor")
-
-[node name="Belt" type="Sprite2D" parent="Conveyor"]
-texture_filter = 4
-position = Vector2(0, -17.6)
-scale = Vector2(0.085, 0.085)
-material = SubResource("ShaderMaterial_conveyor")
-texture = ExtResource("13_conveyor_art")
-centered = false
-
-[node name="Exit" type="Marker2D" parent="Conveyor"]
-position = Vector2(177, 3)
 
 [node name="BottleSpawnPoint" type="Marker2D" parent="." unique_id=2088601632]
 position = Vector2(121.8, 51.9)

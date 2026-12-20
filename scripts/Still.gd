@@ -160,7 +160,10 @@ func install_conveyor() -> bool:
 	if not purchase_upgrade.is_valid() or not purchase_upgrade.call(CONVEYOR_COST):
 		return false
 	conveyor_installed = true
+	# The upgraded bench includes the same worktop, with the old shelf cut away.
+	$Sprite2D.hide()
 	conveyor.show()
+	bottle_crate.show_clockwork_crate()
 	_convey_waiting_bottle()
 	_update_boilers()
 	return true
