@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://b4gdrisbosb4j" path="res://scenes/Barrel.tscn" id="3_aug50"]
 [ext_resource type="PackedScene" uid="uid://cjo4t2sab2hsr" path="res://scenes/Fruit.tscn" id="3_s0nni"]
 [ext_resource type="PackedScene" uid="uid://c4mii5kgvtpe2" path="res://scenes/Still.tscn" id="4_kiw3p"]
-[ext_resource type="Texture2D" uid="uid://dx0dcrxo8vyq5" path="res://assets/Cartoon River Valley Game Landscape.png" id="6_aug50"]
+[ext_resource type="Texture2D" path="res://assets/river_valley_panorama.png" id="6_aug50"]
 [ext_resource type="Texture2D" path="res://assets/bottle_notice_board.png" id="7_notice_board"]
 [ext_resource type="Texture2D" uid="uid://cxbpnjv3k2abs" path="res://assets/Cartoon Apple Elixir Bottle.png" id="8_bottle"]
 [ext_resource type="PackedScene" path="res://scenes/PlumTree.tscn" id="9_plum_tree"]
@@ -70,7 +70,7 @@ hedgehog_scene = ExtResource("16_hedgehog")
 [node name="Background" type="Sprite2D" parent="." unique_id=1375485051]
 z_index = -10
 position = Vector2(960, 540)
-scale = Vector2(1.165, 1.162)
+scale = Vector2(2.651934, 1.5103)
 texture = ExtResource("6_aug50")
 
 [node name="Tree" parent="." unique_id=1555952911 instance=ExtResource("2_s0nni")]

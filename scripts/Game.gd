@@ -76,10 +76,6 @@ func _setup_world_navigation() -> void:
 	_camera = CAMERA_SCRIPT.new()
 	add_child(_camera)
 	_camera.target = robot_helper
-	# The original landscape fills the first 1,920 world units.
-	var background: Sprite2D = $Background
-	background.scale.x = WORLD_TILE_WIDTH / background.texture.get_width()
-	_add_landscape_wings()
 	_camera.world_left = -WORLD_TILE_WIDTH
 	_camera.world_right = WORLD_TILE_WIDTH * 2.0
 
@@ -101,17 +97,6 @@ func _setup_world_navigation() -> void:
 		_camera.follow_target()
 	)
 	controls.add_child(follow_button)
-
-func _add_landscape_wings() -> void:
-	var background: Sprite2D = $Background
-	for side in [-1, 1]:
-		var wing := Sprite2D.new()
-		wing.texture = background.texture
-		wing.scale = background.scale
-		wing.position = background.position + Vector2(side * WORLD_TILE_WIDTH, 0)
-		wing.flip_h = true
-		wing.z_index = -10
-		add_child(wing)
 
 func _schedule_pig_visit() -> void:
 	pig_visit_timer.start(randf_range(pig_visit_min, pig_visit_max))
