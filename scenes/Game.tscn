@@ -121,6 +121,9 @@ script = ExtResource("18_crate_script")
 scale = Vector2(0.106, 0.106)
 texture = ExtResource("17_crate")
 
+[node name="Opening" type="Marker2D" parent="BottleCrate"]
+position = Vector2(-12, -25)
+
 [node name="Slots" type="Node2D" parent="BottleCrate"]
 
 [node name="Left" type="Marker2D" parent="BottleCrate/Slots"]

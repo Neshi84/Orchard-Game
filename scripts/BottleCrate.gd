@@ -3,6 +3,7 @@ extends Node2D
 var _next_slot := 0
 
 @onready var slots: Node2D = $Slots
+@onready var opening: Marker2D = $Opening
 @onready var in_transit: Node2D = $InTransit
 
 func reserve_slot(bottle: Node2D) -> Marker2D:

@@ -4,10 +4,11 @@ signal started_distilling
 signal finished_distilling(bottle_count)
 signal bottle_collected(fruit_kind: StringName)
 
-enum State { IDLE, DISTILLING, WAITING_FOR_PICKUP }
+enum State { IDLE, DISTILLING, WAITING_FOR_PICKUP, CONVEYING }
 
 const MAX_BOILERS := 4
-const UPGRADE_COSTS := [50, 100, 150]
+const UPGRADE_COSTS := [5, 10, 15]
+const CONVEYOR_COST := 5
 const FruitLabel = preload("res://scripts/FruitLabel.gd")
 
 @export var bottle_scene: PackedScene
@@ -20,6 +21,7 @@ const FruitLabel = preload("res://scripts/FruitLabel.gd")
 var state: State = State.IDLE
 var bottle_crate: Node2D
 var boiler_count := 1
+var conveyor_installed := false
 var _boilers: Array[Dictionary] = [{}, {}, {}, {}]
 var purchase_upgrade: Callable
 var available_coins := 0
@@ -33,12 +35,14 @@ var _full_bottle: Area2D
 var _boiler_art: Array[Node2D] = []
 var _boiler_labels: Array[Panel] = []
 var _upgrade_button: Button
+var _conveyor_button: Button
 var _boiler_cap: Sprite2D
 var _extension_pipe: Line2D
 
 @onready var furnace_fire: AnimatedSprite2D = $FurnaceFire
 @onready var gauge: AnimatedSprite2D = $Gauge
 @onready var bottle_spawn_point: Marker2D = $BottleSpawnPoint
+@onready var conveyor: Node2D = $Conveyor
 @onready var stream: ColorRect = $PourStream
 @onready var pour_sound: AudioStreamPlayer = $PourSound
 @onready var bottle_pickup_sound: AudioStreamPlayer = $BottlePickupSound
@@ -108,12 +112,21 @@ func _build_upgrade_controls() -> void:
 		dial.name = "Gauge"
 		segment.add_child(dial)
 		_boiler_art.append(segment)
-	_upgrade_button = Button.new()
-	_upgrade_button.size = Vector2(136, 52)
-	_upgrade_button.icon = preload("res://assets/gold_coin.svg")
-	_upgrade_button.expand_icon = true
-	_upgrade_button.add_theme_constant_override("icon_max_width", 22)
-	_upgrade_button.add_theme_font_size_override("font_size", 19)
+	_upgrade_button = _make_upgrade_button(136)
+	_upgrade_button.pressed.connect(add_boiler)
+	_conveyor_button = _make_upgrade_button(184)
+	_conveyor_button.position = Vector2(147, -38)
+	_conveyor_button.text = "Conveyor %d" % CONVEYOR_COST
+	_conveyor_button.tooltip_text = "Fit a conveyor to carry full bottles to the crate"
+	_conveyor_button.pressed.connect(install_conveyor)
+
+func _make_upgrade_button(width: float) -> Button:
+	var button := Button.new()
+	button.size = Vector2(width, 52)
+	button.icon = preload("res://assets/gold_coin.svg")
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", 22)
+	button.add_theme_font_size_override("font_size", 19)
 	for style_name in ["normal", "hover", "pressed", "focus"]:
 		var paper := StyleBoxTexture.new()
 		paper.texture = preload("res://assets/fruit_label_parchment.png")
@@ -125,11 +138,11 @@ func _build_upgrade_controls() -> void:
 			paper.modulate_color = Color(1.1, 1.05, 0.9)
 		elif style_name == "pressed":
 			paper.modulate_color = Color(0.85, 0.75, 0.6)
-		_upgrade_button.add_theme_stylebox_override(style_name, paper)
+		button.add_theme_stylebox_override(style_name, paper)
 	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		_upgrade_button.add_theme_color_override(color_name, Color("#543018"))
-	_upgrade_button.pressed.connect(add_boiler)
-	add_child(_upgrade_button)
+		button.add_theme_color_override(color_name, Color("#543018"))
+	add_child(button)
+	return button
 
 func add_boiler() -> bool:
 	if boiler_count >= MAX_BOILERS:
@@ -140,6 +153,22 @@ func add_boiler() -> bool:
 	boiler_count += 1
 	_update_boilers()
 	return true
+
+func install_conveyor() -> bool:
+	if conveyor_installed or not is_instance_valid(bottle_crate):
+		return false
+	if not purchase_upgrade.is_valid() or not purchase_upgrade.call(CONVEYOR_COST):
+		return false
+	conveyor_installed = true
+	conveyor.show()
+	_convey_waiting_bottle()
+	_update_boilers()
+	return true
+
+func _convey_waiting_bottle() -> void:
+	if conveyor_installed and state == State.WAITING_FOR_PICKUP:
+		state = State.CONVEYING
+		conveyor.carry(_full_bottle)
 
 func set_available_coins(coins: int) -> void:
 	available_coins = coins
@@ -216,11 +245,13 @@ func _fill_next_bottle() -> void:
 	state = State.WAITING_FOR_PICKUP
 	_full_bottle = bottle
 	bottle.mark_full()
+	_convey_waiting_bottle()
 	_update_boilers()
 	if _bottles_remaining == 0:
 		finished_distilling.emit(_batch_size)
 
 func _update_boilers() -> void:
+	_conveyor_button.visible = not conveyor_installed and available_coins >= CONVEYOR_COST
 	_upgrade_button.visible = boiler_count < MAX_BOILERS and available_coins >= UPGRADE_COSTS[boiler_count - 1]
 	if boiler_count < MAX_BOILERS:
 		_upgrade_button.text = "+ %d" % UPGRADE_COSTS[boiler_count - 1]
@@ -244,6 +275,8 @@ func _update_boilers() -> void:
 				status = "%s · Queued" % str(batch["fruit"]).capitalize()
 			if index == _active_boiler:
 				status = "Collect bottle" if state == State.WAITING_FOR_PICKUP else "Bottling"
+				if state == State.CONVEYING:
+					status = "Moving to crate"
 		_boiler_labels[index].set_fruit(batch.get("fruit", &""))
 		_boiler_labels[index].tooltip_text = status
 		_boiler_labels[index].visible = index < boiler_count and not batch.is_empty()

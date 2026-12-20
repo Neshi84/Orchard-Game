@@ -10,6 +10,8 @@ extends Node2D
 @export var hedgehog_scene: PackedScene
 
 const MAX_ORDER_QUANTITY := 10
+const WORLD_TILE_WIDTH := 1920.0
+const CAMERA_SCRIPT := preload("res://scripts/WorldCamera.gd")
 
 @onready var trees: Array = [$Tree, $PlumTree, $PearTree]
 @onready var barrels: Array = [$Barrel, $Barrel2, $Barrel3]
@@ -35,15 +37,19 @@ const MAX_ORDER_QUANTITY := 10
 @onready var ship_button: Button = $UI/OrderScroll/Contents/ShipButton
 
 var bottle_counts: Dictionary[StringName, int] = {&"apple": 0, &"plum": 0, &"pear": 0}
+var _camera: CAMERA_SCRIPT
+var _stills: Array = []
 var order_requirements: Dictionary[StringName, int] = {}
 var gold := 0:
 	set(value):
 		gold = value
 		if is_node_ready():
 			gold_count.text = str(gold)
-			still.set_available_coins(gold)
+			for station in _stills:
+				station.set_available_coins(gold)
 
 func _ready() -> void:
+	_setup_world_navigation()
 	for tree in trees:
 		tree.accept_fruit = _route_fruit
 	for barrel in barrels:
@@ -51,7 +57,8 @@ func _ready() -> void:
 	robot_helper.find_fruit = _find_robot_fruit
 	robot_helper.can_collect = _can_robot_collect
 	still.bottle_crate = bottle_crate
-	still.purchase_upgrade = _purchase_still_upgrade
+	_stills.append(still)
+	still.purchase_upgrade = _purchase_upgrade
 	still.set_available_coins(gold)
 	still.bottle_collected.connect(_on_bottle_collected)
 	ship_button.pressed.connect(_ship_order)
@@ -64,6 +71,47 @@ func _ready() -> void:
 	_schedule_fox_visit()
 	hedgehog_visit_timer.timeout.connect(_on_hedgehog_visit_timeout)
 	_schedule_hedgehog_visit()
+
+func _setup_world_navigation() -> void:
+	_camera = CAMERA_SCRIPT.new()
+	add_child(_camera)
+	_camera.target = robot_helper
+	# The original landscape fills the first 1,920 world units.
+	var background: Sprite2D = $Background
+	background.scale.x = WORLD_TILE_WIDTH / background.texture.get_width()
+	_add_landscape_wings()
+	_camera.world_left = -WORLD_TILE_WIDTH
+	_camera.world_right = WORLD_TILE_WIDTH * 2.0
+
+	var controls := VBoxContainer.new()
+	controls.position = Vector2(20, 18)
+	controls.add_theme_constant_override("separation", 5)
+	$UI.add_child(controls)
+	$UI.move_child(controls, $UI/PauseMenu.get_index())
+	var help := Label.new()
+	help.text = "A / D or arrows to pan   •   Middle drag to pan   •   F to follow robot"
+	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	help.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
+	help.add_theme_constant_override("outline_size", 5)
+	controls.add_child(help)
+	var follow_button := Button.new()
+	follow_button.text = "Follow robot (F)"
+	follow_button.focus_mode = Control.FOCUS_NONE
+	follow_button.pressed.connect(func():
+		_camera.follow_target()
+	)
+	controls.add_child(follow_button)
+
+func _add_landscape_wings() -> void:
+	var background: Sprite2D = $Background
+	for side in [-1, 1]:
+		var wing := Sprite2D.new()
+		wing.texture = background.texture
+		wing.scale = background.scale
+		wing.position = background.position + Vector2(side * WORLD_TILE_WIDTH, 0)
+		wing.flip_h = true
+		wing.z_index = -10
+		add_child(wing)
 
 func _schedule_pig_visit() -> void:
 	pig_visit_timer.start(randf_range(pig_visit_min, pig_visit_max))
@@ -112,7 +160,7 @@ func _on_fox_visit_timeout() -> void:
 	var fox = fox_scene.instantiate()
 	fox.position = fox_entrance.position
 	add_child(fox)
-	var exit_x := get_viewport().get_visible_rect().end.x + 100.0
+	var exit_x := WORLD_TILE_WIDTH + 100.0
 	await fox.cross_orchard(perches, fox_landing, exit_x, still.bottle_spawn_point, still.take_full_bottle)
 	fox.queue_free()
 	_schedule_fox_visit()
@@ -124,7 +172,7 @@ func _on_hedgehog_visit_timeout() -> void:
 	var hedgehog = hedgehog_scene.instantiate()
 	hedgehog.position = hedgehog_entrance.position
 	add_child(hedgehog)
-	var exit_x := get_viewport().get_visible_rect().end.x + 100.0
+	var exit_x := WORLD_TILE_WIDTH + 100.0
 	var first_tree_x: float = trees.front().global_position.x - 150.0
 	var last_tree_x: float = trees.back().global_position.x + 150.0
 	await hedgehog.cross_orchard(first_tree_x, last_tree_x, exit_x)
@@ -198,7 +246,7 @@ func _ship_order() -> void:
 	_roll_order()
 	order_status.text = "Order shipped!"
 
-func _purchase_still_upgrade(cost: int) -> bool:
+func _purchase_upgrade(cost: int) -> bool:
 	if gold < cost:
 		return false
 	gold -= cost
