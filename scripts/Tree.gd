@@ -10,6 +10,11 @@ extends Node2D
 
 signal fruit_collected(fruit)
 
+const SAPLING = preload("res://assets/sapling.png")
+const GROW_SECONDS := 30.0
+const GROUND_Y := 964.0
+var sapling_kind: StringName
+
 @export var fruit_scene: PackedScene
 @export var max_fruits: int = 5
 @export var spawn_interval_min: float = 3.0
@@ -22,7 +27,41 @@ var accept_fruit: Callable
 func _ready() -> void:
 	if has_node("SpawnPoints"):
 		spawn_points = get_node("SpawnPoints").get_children()
+	if sapling_kind != &"":
+		await _grow_sapling()
 	_schedule_next_spawn()
+
+func _grow_sapling() -> void:
+	var crown: Sprite2D = $Sprite2D
+	var original := crown.transform
+	var roots := to_local(Vector2(global_position.x, GROUND_Y))
+	crown.hide()
+	var shoot := Sprite2D.new()
+	shoot.texture = SAPLING
+	shoot.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	shoot.position = roots
+	shoot.offset.y = -SAPLING.get_height() * 0.44
+	shoot.scale = Vector2.ONE * 0.16
+	add_child(shoot)
+	var tag := preload("res://scripts/FruitLabel.gd").new()
+	tag.size = Vector2(84, 76)
+	tag.position = roots + Vector2(25, -84)
+	add_child(tag)
+	tag.set_fruit(sapling_kind)
+	var growth := create_tween().set_trans(Tween.TRANS_SINE)
+	growth.tween_property(shoot, "scale", Vector2.ONE * 0.36, GROW_SECONDS * 0.55)
+	growth.tween_callback(crown.show)
+	growth.tween_callback(tag.queue_free)
+	growth.tween_method(func(t: float):
+		var size := lerpf(0.48, 1.0, t)
+		crown.scale = original.get_scale() * size
+		crown.position = roots.lerp(original.origin, size)
+		crown.modulate.a = minf(t * 6.0, 1.0)
+		shoot.modulate.a = 1.0 - crown.modulate.a
+	, 0.0, 1.0, GROW_SECONDS * 0.45)
+	await growth.finished
+	shoot.queue_free()
+	sapling_kind = &""
 
 func _schedule_next_spawn() -> void:
 	var wait_time := randf_range(spawn_interval_min, spawn_interval_max)

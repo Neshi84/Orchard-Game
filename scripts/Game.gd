@@ -10,6 +10,13 @@ extends Node2D
 @export var hedgehog_scene: PackedScene
 @export_range(1, 99) var platform_cost := 5
 @export_range(1, 99) var barrel_cost := 5
+@export_range(1, 99) var sapling_cost := 5
+
+const SaplingShop = preload("res://scripts/SaplingShop.gd")
+# Neighboring canopies can overlap. Keep the full canopy clear of structures.
+const TREE_SPACING := 260.0
+const TREE_CLEARANCE := 204.0
+@onready var varieties := {&"apple": $Tree, &"plum": $PlumTree, &"pear": $PearTree}
 
 const MAX_ORDER_QUANTITY := 10
 const WORLD_TILE_WIDTH := 1920.0
@@ -113,6 +120,40 @@ func _setup_world_navigation() -> void:
 		_camera.follow_target()
 	)
 	controls.add_child(follow_button)
+	var shop := SaplingShop.new()
+	$UI.add_child(shop)
+	shop.setup(self, controls, _camera)
+
+func planting_error(x: float) -> String:
+	if gold < sapling_cost:
+		return "Not enough gold"
+	if x < _camera.world_left + TREE_CLEARANCE or x > _camera.world_right - TREE_CLEARANCE:
+		return "Too close to the edge"
+	# Reserve the entire rack and workshop, including future upgrades.
+	if x > platforms.position.x - 218.0 - TREE_CLEARANCE and x < bottle_crate.position.x + 67.0 + TREE_CLEARANCE:
+		return "Too close to the workshop"
+	for tree in trees:
+		if absf(tree.position.x - x) < TREE_SPACING:
+			return "Too close to another tree"
+	return ""
+
+func plant_tree(kind: StringName, x: float) -> bool:
+	if not varieties.has(kind) or not planting_error(x).is_empty():
+		return false
+	var template = varieties[kind]
+	var tree = load(template.scene_file_path).instantiate()
+	tree.position = Vector2(x, template.position.y)
+	tree.scale = template.scale
+	tree.z_index = template.z_index
+	tree.fruit_scene = template.fruit_scene
+	tree.max_fruits = template.max_fruits
+	tree.accept_fruit = _route_fruit
+	tree.sapling_kind = kind
+	gold -= sapling_cost
+	add_child(tree)
+	trees.append(tree)
+	trees.sort_custom(func(a, b): return a.position.x < b.position.x)
+	return true
 
 func _needs_platform() -> bool:
 	return barrels.size() == (platforms.get_child_count() + 1) * BARRELS_PER_ROW
@@ -183,7 +224,8 @@ func _schedule_squirrel_peek() -> void:
 	squirrel_peek_timer.start(randf_range(9.0, 20.0))
 
 func _on_squirrel_peek_timeout() -> void:
-	var perch: Marker2D = trees.pick_random().get_node("SquirrelPerch")
+	var mature := trees.filter(func(tree): return tree.sapling_kind == &"")
+	var perch: Marker2D = mature.pick_random().get_node("SquirrelPerch")
 	var hidden_position := perch.global_position + Vector2(0, 58)
 	var peek_position := perch.global_position + Vector2(0, -14)
 	squirrel.global_position = hidden_position

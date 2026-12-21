@@ -48,6 +48,12 @@ func follow_target() -> void:
 		_center_x = target.global_position.x
 		_apply_center()
 
+func pan_to(x: float) -> void:
+	follow_robot = false
+	_center_x = x
+	_apply_center()
+	force_update_scroll()
+
 func _half_width() -> float:
 	return get_viewport_rect().size.x / (2.0 * zoom.x)
 
