@@ -28,6 +28,7 @@ const ROW_HEIGHT := 180.0
 @onready var _shop_start_y := buy_button.position.y
 @onready var still = $Still
 @onready var robot_helper = $RobotHelper
+@onready var pip = $Pip
 @onready var bottle_crate = $BottleCrate
 @onready var pig_entrance: Marker2D = $PigEntrance
 @onready var pig_visit_timer: Timer = $PigVisitTimer
@@ -64,8 +65,9 @@ func _ready() -> void:
 	_setup_world_navigation()
 	for tree in trees:
 		tree.accept_fruit = _route_fruit
+	pip.station = still
 	for barrel in barrels:
-		barrel.accept_batch = still.start_distilling
+		_connect_barrel(barrel)
 	buy_button.pressed.connect(_buy_barrel_upgrade)
 	_update_barrel_shop()
 	robot_helper.find_fruit = _find_robot_fruit
@@ -115,6 +117,10 @@ func _setup_world_navigation() -> void:
 func _needs_platform() -> bool:
 	return barrels.size() == (platforms.get_child_count() + 1) * BARRELS_PER_ROW
 
+func _connect_barrel(barrel: Area2D) -> void:
+	barrel.accept_batch = still.start_distilling
+	pip.watch(barrel)
+
 func _update_barrel_shop() -> void:
 	var needs_platform := _needs_platform()
 	buy_button.visible = not (needs_platform and platforms.get_child_count() >= MAX_PLATFORMS)
@@ -143,6 +149,7 @@ func _buy_barrel_upgrade() -> void:
 		var platform := PLATFORM_SCENE.instantiate()
 		platform.position.y = -(platforms.get_child_count() + 1) * ROW_HEIGHT
 		platforms.add_child(platform)
+		pip.perch.position.y = -platforms.get_child_count() * ROW_HEIGHT
 	else:
 		if not _purchase_upgrade(barrel_cost):
 			return
@@ -152,8 +159,8 @@ func _buy_barrel_upgrade() -> void:
 		# Match the ground row's offset from its standing surface to the barrel origin.
 		barrel.position = $Barrel2.position - platforms.position
 		barrel.capacity = $Barrel.capacity
-		barrel.accept_batch = still.start_distilling
 		slot.add_child(barrel)
+		_connect_barrel(barrel)
 		barrels.append(barrel)
 	_update_barrel_shop()
 

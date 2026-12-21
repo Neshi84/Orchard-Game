@@ -42,6 +42,7 @@ var _extension_pipe: Line2D
 @onready var furnace_fire: AnimatedSprite2D = $FurnaceFire
 @onready var gauge: AnimatedSprite2D = $Gauge
 @onready var bottle_spawn_point: Marker2D = $BottleSpawnPoint
+@onready var pip_dock: Marker2D = $PipDock
 @onready var conveyor: Node2D = $Conveyor
 @onready var stream: ColorRect = $PourStream
 @onready var pour_sound: AudioStreamPlayer = $PourSound
@@ -177,6 +178,12 @@ func set_available_coins(coins: int) -> void:
 	available_coins = coins
 	_update_boilers()
 
+func available_slot() -> int:
+	for index in range(boiler_count):
+		if _boilers[index].is_empty():
+			return index
+	return -1
+
 func start_distilling(fruit_amount: int, fruit_kind: StringName = &"apple") -> bool:
 	var selected_scene: PackedScene
 	match fruit_kind:
@@ -188,11 +195,7 @@ func start_distilling(fruit_amount: int, fruit_kind: StringName = &"apple") -> b
 			selected_scene = pear_bottle_scene
 	if selected_scene == null or fruit_amount <= 0:
 		return false
-	var slot := -1
-	for index in range(boiler_count):
-		if _boilers[index].is_empty():
-			slot = index
-			break
+	var slot := available_slot()
 	if slot < 0:
 		return false
 	var quantity := maxi(1, floori(float(fruit_amount) / maxi(fruits_per_bottle, 1)))

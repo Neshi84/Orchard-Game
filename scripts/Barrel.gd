@@ -12,6 +12,8 @@ signal emptied(amount)
 
 enum State { ACCEPTING, FERMENTING, READY }
 
+const FRUIT_COLORS := {&"apple": Color("#ff3545"), &"plum": Color("#aa5aff"), &"pear": Color("#b4e52e")}
+
 @export var capacity: int = 6
 @export var ferment_time: float = 8.0
 @export var pulse_scale: float = 1.08
@@ -27,6 +29,8 @@ var _lid_tween: Tween
 
 @onready var visual: Node2D = $Visual
 @onready var lid: Node2D = $Visual/Lid
+@onready var rim_point: Marker2D = $Visual/RimPoint
+@onready var liquid: Polygon2D = $Visual/Liquid
 @onready var fruit_icon: Panel = $Visual/FruitIcon
 @onready var tumble_sound: AudioStreamPlayer = $TumbleSound
 @onready var _visual_rest_position: Vector2 = visual.position
@@ -85,6 +89,9 @@ func _start_fermenting() -> void:
 		_finish_fermenting()
 
 func _rock_lid() -> void:
+	if _lid_tween:
+		_lid_tween.kill()
+	lid.scale.y = 1.0
 	_lid_tween = create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 	_lid_tween.tween_method(_set_lid_tilt, 0.0, -1.0, 0.14)
 	_lid_tween.tween_method(_set_lid_tilt, -1.0, 0.0, 0.20)
@@ -112,13 +119,41 @@ func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> voi
 func _empty_into_still() -> void:
 	if state != State.READY:
 		return
-	var amount := current_amount
-	if accept_batch.is_valid() and not accept_batch.call(amount, _batch_fruit_kind):
+	if accept_batch.is_valid() and not accept_batch.call(current_amount, _batch_fruit_kind):
 		return
+	take_ready_batch()
+
+func open_for_pickup() -> StringName:
+	if state != State.READY:
+		return &""
+	# Fold the lid behind the rim as the beak dips.
+	_lid_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	_lid_tween.tween_property(lid, "position:y", _lid_rest_y - 32.0, 0.18)
+	_lid_tween.tween_property(lid, "scale:y", 0.06, 0.18)
+	_lid_tween.chain().tween_callback(lid.hide)
+	visual.modulate = Color.WHITE
+	liquid.self_modulate = FRUIT_COLORS[_batch_fruit_kind]
+	liquid.scale = Vector2.ONE
+	liquid.show()
+	return _batch_fruit_kind
+
+## Both manual clicks and Pip claim the contents here. Only the first succeeds.
+func take_ready_batch() -> int:
+	if state != State.READY:
+		return 0
+	var amount := current_amount
 	current_amount = 0
 	_batch_fruit_kind = &""
 	fruit_icon.set_fruit(&"")
+	if liquid.visible:
+		_lid_tween.kill()
+		liquid.hide()
+		lid.show()
+		_lid_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+		_lid_tween.tween_property(lid, "position:y", _lid_rest_y, 0.22)
+		_lid_tween.tween_property(lid, "scale:y", 1.0, 0.22)
 	state = State.ACCEPTING
 	visual.modulate = Color.WHITE
 	_update_label()
 	emptied.emit(amount)
+	return amount

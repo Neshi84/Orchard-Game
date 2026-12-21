@@ -191,6 +191,9 @@ texture = ExtResource("5_workshop")
 [node name="Conveyor" parent="." instance=ExtResource("12_conveyor")]
 visible = false
 
+[node name="PipDock" type="Marker2D" parent="."]
+position = Vector2(-172, 38)
+
 [node name="BottleSpawnPoint" type="Marker2D" parent="." unique_id=2088601632]
 position = Vector2(121.8, 51.9)
 scale = Vector2(1.05, 1.05)
