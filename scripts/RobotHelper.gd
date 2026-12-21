@@ -69,6 +69,7 @@ func _physics_process(delta: float) -> void:
 			_direction = signf(distance)
 		facing.transform = Transform2D(Vector2(_direction, 0), Vector2.DOWN, Vector2.ZERO)
 
+	artwork.watch_fruit(_target.global_position)
 	var stand_x := _target.global_position.x - _direction * CLAW_REACH
 	if not is_equal_approx(global_position.x, stand_x):
 		var walk_direction := signf(stand_x - global_position.x)
@@ -78,7 +79,15 @@ func _physics_process(delta: float) -> void:
 	artwork.pick_up()
 
 func _collect_at_grip() -> void:
+	var caught := false
 	if is_instance_valid(_target) and can_collect.is_valid() and can_collect.call(_target):
 		_target._get_collected()
+		caught = not _target.is_on_ground()
+		if caught:
+			artwork.lift_fruit(_target.sprite)
 	_target = null
-	_search_delay = 0.25
+	# Spend the remaining recovery time empty-handed if the fruit disappeared.
+	_search_delay = 0.0
+	if not caught:
+		_search_delay = artwork.player.current_animation_length - artwork.player.current_animation_position
+		artwork.miss()

@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Rivet.gd" id="1_picker"]
+[ext_resource type="Script" path="res://scripts/RivetArtwork.gd" id="2_art"]
+
+[sub_resource type="Gradient" id="Steam"]
+offsets = PackedFloat32Array(0, 0.63, 0.84, 1)
+colors = PackedColorArray(1, 0.99, 0.9, 1, 1, 0.93, 0.8, 0.94, 0.84, 0.66, 0.46, 0.5, 0.79, 0.61, 0.45, 0)
+
+[sub_resource type="GradientTexture2D" id="Puff"]
+gradient = SubResource("Steam")
+width = 32
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Fade"]
+offsets = PackedFloat32Array(0, 0.25, 1)
+colors = PackedColorArray(1, 1, 1, 0.9, 1, 1, 1, 0.85, 1, 1, 1, 0)
+
+[sub_resource type="Curve" id="Expand"]
+_data = [Vector2(0, 0.25), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[node name="Rivet" type="Node2D"]
+z_index = 3
+script = ExtResource("1_picker")
+
+[node name="Artwork" type="Node2D" parent="."]
+texture_filter = 4
+script = ExtResource("2_art")
+
+[node name="Steam" type="CPUParticles2D" parent="Artwork"]
+emitting = false
+one_shot = true
+amount = 7
+lifetime = 1.0
+explosiveness = 0.52
+randomness = 0.25
+texture = SubResource("Puff")
+direction = Vector2(-0.35, -1)
+spread = 15.0
+gravity = Vector2(0, -12)
+initial_velocity_min = 44.0
+initial_velocity_max = 64.0
+scale_amount_min = 0.5
+scale_amount_max = 0.97
+scale_amount_curve = SubResource("Expand")
+color_ramp = SubResource("Fade")
+local_coords = false
+
+[node name="HeldFruit" type="Node2D" parent="Artwork"]
+
+[node name="Foreground" type="Node2D" parent="Artwork"]

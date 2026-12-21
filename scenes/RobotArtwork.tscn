@@ -3,10 +3,15 @@
 [ext_resource type="Texture2D" path="res://assets/robot_helper_kettle.png" id="1_kettle"]
 [ext_resource type="Script" path="res://scripts/RobotArtwork.gd" id="2_art"]
 [ext_resource type="AnimationLibrary" path="res://assets/robot_motion.tres" id="3_motion"]
+[ext_resource type="Shader" path="res://assets/kettle_face.gdshader" id="4_face"]
+
+[sub_resource type="ShaderMaterial" id="Face"]
+resource_local_to_scene = true
+shader = ExtResource("4_face")
 
 [sub_resource type="Gradient" id="Gradient_puff"]
-offsets = PackedFloat32Array(0, 0.4, 1)
-colors = PackedColorArray(1, 0.98, 0.92, 0.85, 1, 0.99, 0.95, 0.6, 1, 1, 1, 0)
+offsets = PackedFloat32Array(0, 0.63, 0.84, 1)
+colors = PackedColorArray(1, 0.99, 0.9, 1, 1, 0.93, 0.8, 0.94, 0.84, 0.66, 0.46, 0.5, 0.79, 0.61, 0.45, 0)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_puff"]
 gradient = SubResource("Gradient_puff")
@@ -25,6 +30,7 @@ _data = [Vector2(0, 0.3), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 2
 
 [node name="Artwork" type="Node2D"]
+process_physics_priority = 1
 texture_filter = 4
 script = ExtResource("2_art")
 
@@ -110,6 +116,7 @@ uv = PackedVector2Array(396, 413, 408, 423, 436, 433, 477, 442, 531, 451, 600, 4
 polygons = [PackedInt32Array(0, 1, 13, 12), PackedInt32Array(1, 2, 14, 13), PackedInt32Array(2, 3, 15, 14), PackedInt32Array(3, 4, 16, 15), PackedInt32Array(4, 5, 17, 16), PackedInt32Array(5, 6, 18, 17), PackedInt32Array(6, 7, 19, 18), PackedInt32Array(7, 8, 20, 19), PackedInt32Array(8, 9, 21, 20), PackedInt32Array(9, 10, 22, 21), PackedInt32Array(10, 11, 23, 22)]
 
 [node name="Dome" type="Polygon2D" parent="Chassis/Head"]
+material = SubResource("Face")
 texture = ExtResource("1_kettle")
 polygon = PackedVector2Array(-247, -147, -231, -172, -233, -191, -216, -222, -189, -247, -208, -285, -204, -422, 119, -435, 148, -302, 131, -280, 175, -262, 196, -227, 257, -193, 289, -87, 277, -34, 258, -21, 239, -9, 200, 1, 143, 9, 72, 15, 4, 16, -56, 14, -125, 8, -179, -1, -220, -10, -248, -20, -260, -30, -262, -59, -260, -88, -255, -114)
 uv = PackedVector2Array(409, 296, 425, 271, 423, 252, 440, 221, 467, 196, 448, 158, 452, 21, 775, 8, 804, 141, 787, 163, 831, 181, 852, 216, 913, 250, 945, 356, 933, 409, 914, 422, 895, 434, 856, 444, 799, 452, 728, 458, 660, 459, 600, 457, 531, 451, 477, 442, 436, 433, 408, 423, 396, 413, 394, 384, 396, 355, 401, 329)
@@ -139,6 +146,13 @@ uv = PackedVector2Array(718, 712, 721, 702, 731, 693, 744, 689, 750, 689, 786, 6
 [node name="FarArm" type="Node2D" parent="Chassis"]
 position = Vector2(351, -367)
 
+[node name="PistonSleeve" type="Line2D" parent="Chassis/FarArm"]
+points = PackedVector2Array(0, 0, 67, 82)
+width = 100.0
+default_color = Color(0.2, 0.08, 0.02, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
 [node name="WristPin" type="Polygon2D" parent="Chassis/FarArm"]
 texture = ExtResource("1_kettle")
 polygon = PackedVector2Array(19, 100, 28, 83, 45, 61, 63, 42, 87, 36, 48.18, 112.36, 54.75, 99.95, 67.16, 83.89, 80.3, 70.02, 97.82, 65.64)
@@ -152,6 +166,9 @@ uv = PackedVector2Array(997, 631, 1012, 617, 1027, 598, 1037, 577, 1066, 599, 10
 
 [node name="Wrist" type="Node2D" parent="Chassis/FarArm"]
 position = Vector2(67, 82)
+
+[node name="HeldFruit" type="Sprite2D" parent="Chassis/FarArm/Wrist"]
+visible = false
 
 [node name="Jaw" type="Node2D" parent="Chassis/FarArm/Wrist"]
 position = Vector2(120, 60)
@@ -217,6 +234,8 @@ uv = PackedVector2Array(127, 713, 149, 705, 174, 702, 198, 704, 225, 712, 251, 7
 texture = ExtResource("1_kettle")
 polygon = PackedVector2Array(-87, 30, -76, -5, -58, -27, -32, -39, -14, -41, 6, -39, 30, -30, 49, -14, 64, 6, 71, 26, 60, 69, 38, 47, 12, 29, -15, 21, -39, 19, -64, 22)
 uv = PackedVector2Array(126, 713, 137, 678, 155, 656, 181, 644, 199, 642, 219, 644, 243, 653, 262, 669, 277, 689, 284, 709, 273, 752, 251, 730, 225, 712, 198, 704, 174, 702, 149, 705)
+
+[node name="Glints" type="Node2D" parent="."]
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 callback_mode_process = 0

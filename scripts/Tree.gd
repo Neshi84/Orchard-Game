@@ -95,7 +95,8 @@ func _spawn_fruit_at(world_position: Vector2, point: Node2D = null) -> void:
 	fruit.dropped_from_cargo = point == null
 	active_fruits.append(fruit)
 
-	fruit.fell.connect(_on_fruit_fell.bind(fruit))
+	fruit.fell.connect(_release_spawn_point.bind(fruit))
+	fruit.picked.connect(_release_spawn_point.bind(fruit))
 	fruit.rotted_away.connect(_on_fruit_gone.bind(fruit))
 	fruit.eaten.connect(_on_fruit_gone.bind(fruit))
 	fruit.carried.connect(_on_fruit_carried.bind(fruit))
@@ -105,9 +106,6 @@ func _spawn_fruit_at(world_position: Vector2, point: Node2D = null) -> void:
 func get_fallen_fruits() -> Array:
 	return active_fruits.filter(func(fruit): return fruit.is_on_ground())
 
-func _on_fruit_fell(fruit) -> void:
-	_release_spawn_point(fruit)
-
 func _on_fruit_carried(fruit) -> void:
 	_release_spawn_point(fruit)
 	_on_fruit_gone(fruit)
@@ -115,6 +113,7 @@ func _on_fruit_carried(fruit) -> void:
 func _release_spawn_point(fruit) -> void:
 	if fruit.spawn_point:
 		fruit.spawn_point.remove_meta("occupied")
+		fruit.spawn_point = null
 
 func _on_fruit_gone(fruit) -> void:
 	active_fruits.erase(fruit)

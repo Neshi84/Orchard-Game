@@ -79,6 +79,9 @@ func _ready() -> void:
 	_update_barrel_shop()
 	robot_helper.find_fruit = _find_robot_fruit
 	robot_helper.can_collect = _can_robot_collect
+	$Rivet.trees = trees
+	$Rivet.has_room = _has_room_for
+	$Rivet.world_bounds = Vector2(_camera.world_left, _camera.world_right)
 	still.bottle_crate = bottle_crate
 	_stills.append(still)
 	still.purchase_upgrade = _purchase_upgrade
@@ -288,8 +291,11 @@ func _can_robot_collect(fruit: Node2D) -> bool:
 		return false
 	if robot_helper.selected_fruit != &"" and fruit.fruit_kind != robot_helper.selected_fruit:
 		return false
+	return _has_room_for(fruit.fruit_kind)
+
+func _has_room_for(kind: StringName) -> bool:
 	for barrel in barrels:
-		if barrel.can_accept_fruit(fruit.fruit_kind):
+		if barrel.can_accept_fruit(kind):
 			return true
 	return false
 

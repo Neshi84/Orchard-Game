@@ -1,0 +1,82 @@
+extends Node2D
+
+## Walk the row in both directions, picking one ripe fruit per stop.
+const Fruit = preload("res://scripts/Fruit.gd")
+const Artwork = preload("res://scripts/RivetArtwork.gd")
+const STAND_OFF := 124.0
+const BASKET_CLEARANCE := 96.0
+
+@export var walk_speed := 195.0
+
+var trees: Array
+var has_room: Callable
+var world_bounds := Vector2(-INF, INF)
+var _last_tree: Node2D
+var _patrol := 1
+var _target: Fruit
+var _stand_x := 0.0
+var _busy := false
+var _search_in := 0.0
+
+@onready var artwork: Artwork = $Artwork
+
+func _physics_process(delta: float) -> void:
+	if _busy:
+		return
+	if not is_instance_valid(_target) or _target.state != Fruit.State.RIPE or not has_room.call(_target.fruit_kind):
+		_search_in -= delta
+		if _search_in > 0.0:
+			return
+		_target = _next_fruit()
+		if not _target:
+			_search_in = 0.25
+			return
+		var x := _target.global_position.x
+		var facing := 1.0 if x >= global_position.x else -1.0
+		# Stand on the inside of a branch at either end of the world.
+		if x - STAND_OFF < world_bounds.x + BASKET_CLEARANCE:
+			facing = -1.0
+		elif x + STAND_OFF > world_bounds.y - BASKET_CLEARANCE:
+			facing = 1.0
+		artwork.transform = Transform2D(Vector2(facing, 0), Vector2.DOWN, Vector2.ZERO)
+		_stand_x = x - facing * STAND_OFF
+
+	var step := move_toward(global_position.x, _stand_x, walk_speed * delta) - global_position.x
+	if not is_zero_approx(step):
+		global_position.x += step
+		artwork.walk(step * artwork.transform.x.x)
+		return
+	_pick()
+
+func _next_fruit() -> Fruit:
+	# The shared array stays sorted when the player plants new trees.
+	var start := trees.find(_last_tree)
+	if start == -1:
+		_patrol = 1
+	for direction in [_patrol, -_patrol]:
+		var end := trees.size() if direction > 0 else -1
+		for i in range(start + direction, end, direction):
+			var fruit := _ripe_fruit(trees[i])
+			if fruit:
+				_patrol = direction
+				return fruit
+	return _ripe_fruit(_last_tree) if start >= 0 else null
+
+func _ripe_fruit(tree) -> Fruit:
+	for fruit: Fruit in tree.active_fruits:
+		if fruit.state == Fruit.State.RIPE and has_room.call(fruit.fruit_kind):
+			return fruit
+	return null
+
+func _pick() -> void:
+	_busy = true
+	_last_tree = _target.get_parent()
+	await artwork.reach_for(_target.global_position)
+	# A ripe fruit can still fall before the jaws close.
+	if is_instance_valid(_target) and _target.try_pick():
+		await artwork.stow(_target)
+		_target._get_collected()
+	else:
+		await artwork.miss()
+	_target = null
+	_busy = false

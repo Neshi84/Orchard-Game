@@ -25,6 +25,7 @@
 [ext_resource type="Texture2D" uid="uid://blqlncsgp7iya" path="res://assets/barrel_platform.png" id="23_platform"]
 [ext_resource type="Texture2D" path="res://assets/bench_conveyor.png" id="24_clockwork"]
 [ext_resource type="PackedScene" path="res://scenes/Pip.tscn" id="25_pip"]
+[ext_resource type="PackedScene" path="res://scenes/Rivet.tscn" id="26_rivet"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kvl6k"]
 size = Vector2(1665.2362, 10.566528)
@@ -229,6 +230,9 @@ capacity = 5
 [node name="Still" parent="." unique_id=188314992 instance=ExtResource("4_kiw3p")]
 z_index = 2
 position = Vector2(1555, 844.4)
+
+[node name="Rivet" parent="." instance=ExtResource("26_rivet")]
+position = Vector2(350, 988)
 
 [node name="RobotHelper" parent="." instance=ExtResource("22_robot")]
 position = Vector2(900, 988)

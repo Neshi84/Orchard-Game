@@ -7,12 +7,13 @@ extends Area2D
 ##   └── CollisionShape2D
 
 signal fell                # emitted the instant it lands on the ground
-signal collected(fruit)    # emitted when the barrel accepts a fallen fruit
+signal collected(fruit)
+signal picked              # detached from the branch, still in the picker's claw
 signal eaten
 signal carried
 signal rotted_away         # emitted right before it queue_frees from rotting
 
-enum State { GROWING, RIPE, FALLING, FRESH_ON_GROUND, ROTTEN, GONE }
+enum State { GROWING, RIPE, FALLING, FRESH_ON_GROUND, ROTTEN, GONE, PICKED }
 
 @export var fruit_kind: StringName = &"apple"
 @export var grow_time: float = 2.0
@@ -57,9 +58,16 @@ func _grow() -> void:
 
 func _wait_to_fall() -> void:
 	var wait_time := randf_range(ripe_wait_min, ripe_wait_max)
-	await get_tree().create_timer(wait_time).timeout
+	await get_tree().create_timer(wait_time, false).timeout
 	if state == State.RIPE:
 		_fall()
+
+func try_pick() -> bool:
+	if state != State.RIPE:
+		return false
+	state = State.PICKED
+	picked.emit()
+	return true
 
 func _fall() -> void:
 	state = State.FALLING
@@ -110,11 +118,15 @@ func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> voi
 		_get_collected()
 
 func _get_collected() -> void:
-	if not is_on_ground():
+	if not is_on_ground() and state != State.PICKED:
 		return
 	if accept_collection.is_valid() and not accept_collection.call(fruit_kind, sprite.texture):
+		# The last space can fill while the picker is retracting its arm.
+		if state == State.PICKED:
+			fall_duration = 0.28
+			_fall()
 		return
-	_remove_from_ground()
+	_remove_fruit()
 	collected.emit(self)
 
 func is_on_ground() -> bool:
@@ -123,10 +135,10 @@ func is_on_ground() -> bool:
 func eat() -> void:
 	if not is_on_ground():
 		return
-	_remove_from_ground()
+	_remove_fruit()
 	eaten.emit()
 
-func _remove_from_ground() -> void:
+func _remove_fruit() -> void:
 	state = State.GONE
 	input_pickable = false
 	collision.set_deferred("disabled", true)
