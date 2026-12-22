@@ -9,7 +9,7 @@ enum State { IDLE, DISTILLING, WAITING_FOR_PICKUP, CONVEYING }
 const MAX_BOILERS := 4
 const UPGRADE_COSTS := [5, 10, 15]
 const CONVEYOR_COST := 5
-const FruitLabel = preload("res://scripts/FruitLabel.gd")
+const CopperWorkshop = preload("res://scripts/CopperWorkshop.gd")
 
 @export var bottle_scene: PackedScene
 @export var plum_bottle_scene: PackedScene
@@ -32,90 +32,31 @@ var _bottles_remaining: int
 var _batch_bottle_scene: PackedScene
 var _batch_fruit_kind: StringName
 var _full_bottle: Area2D
-var _boiler_art: Array[Node2D] = []
-var _boiler_labels: Array[Panel] = []
 var _upgrade_button: Button
 var _conveyor_button: Button
-var _boiler_cap: Sprite2D
-var _extension_pipe: Line2D
 
+@onready var artwork: CopperWorkshop = $Artwork
 @onready var furnace_fire: AnimatedSprite2D = $FurnaceFire
-@onready var gauge: AnimatedSprite2D = $Gauge
 @onready var bottle_spawn_point: Marker2D = $BottleSpawnPoint
 @onready var pip_dock: Marker2D = $PipDock
 @onready var conveyor: Node2D = $Conveyor
 @onready var stream: ColorRect = $PourStream
 @onready var pour_sound: AudioStreamPlayer = $PourSound
 @onready var bottle_pickup_sound: AudioStreamPlayer = $BottlePickupSound
-@onready var steam_jets: Array[CPUParticles2D] = [$BoilerJointSteam, $CondenserJointSteam]
+@onready var steam_jets: Array[CPUParticles2D] = [$Artwork/LidMount/BoilerJointSteam, $CondenserJointSteam]
 
 func _ready() -> void:
 	_build_upgrade_controls()
 	_update_boilers()
 
 func _build_upgrade_controls() -> void:
-	var artwork: Sprite2D = $Sprite2D
-	var texture := artwork.texture
-	# Keep the furnace and bottling bench fixed while the boiler grows upward.
-	artwork.region_enabled = true
-	artwork.region_rect = Rect2(0, 350, 1536, 674)
-	artwork.position = Vector2(0, 52.5)
-	var condenser_top := Sprite2D.new()
-	condenser_top.texture = texture
-	condenser_top.region_enabled = true
-	condenser_top.region_rect = Rect2(710, 95, 826, 255)
-	condenser_top.scale = Vector2(0.3, 0.3)
-	condenser_top.position = Vector2(106.5, -86.85)
-	add_child(condenser_top)
-	_boiler_cap = Sprite2D.new()
-	_boiler_cap.texture = texture
-	_boiler_cap.region_enabled = true
-	_boiler_cap.region_rect = Rect2(0, 95, 710, 255)
-	_boiler_cap.scale = Vector2(0.3, 0.3)
-	add_child(_boiler_cap)
-	_extension_pipe = Line2D.new()
-	_extension_pipe.width = 24.0
-	_extension_pipe.joint_mode = Line2D.LINE_JOINT_ROUND
-	_extension_pipe.default_color = Color(0.22, 0.12, 0.05)
-	_extension_pipe.show_behind_parent = true
-	add_child(_extension_pipe)
-	var copper := Line2D.new()
-	copper.width = 18.0
-	copper.joint_mode = Line2D.LINE_JOINT_ROUND
-	copper.default_color = Color(0.96, 0.48, 0.06)
-	_extension_pipe.add_child(copper)
-	var highlight := Line2D.new()
-	highlight.position = Vector2(-2, -3)
-	highlight.width = 4.0
-	highlight.joint_mode = Line2D.LINE_JOINT_ROUND
-	highlight.default_color = Color(1.0, 0.79, 0.35)
-	_extension_pipe.add_child(highlight)
-	for index in range(MAX_BOILERS):
-		var label := FruitLabel.new()
-		label.position = Vector2(-172, -27.483 - index * 81)
-		label.size = Vector2(40, 36.966)
-		label.z_index = 2
-		add_child(label)
-		_boiler_labels.append(label)
-		if index == 0:
-			continue
-		var segment := Node2D.new()
-		segment.position = Vector2(0, -index * 81)
-		add_child(segment)
-		var cylinder := Sprite2D.new()
-		cylinder.texture = texture
-		cylinder.region_enabled = true
-		cylinder.region_rect = Rect2(0, 350, 710, 270)
-		cylinder.scale = Vector2(0.3, 0.3)
-		cylinder.position = Vector2(-123.9, -8.1)
-		segment.add_child(cylinder)
-		var dial := gauge.duplicate() as AnimatedSprite2D
-		dial.name = "Gauge"
-		segment.add_child(dial)
-		_boiler_art.append(segment)
+	artwork.setup(MAX_BOILERS)
 	_upgrade_button = _make_upgrade_button(136)
+	$Artwork/LidMount.add_child(_upgrade_button)
+	_upgrade_button.position = Vector2(-184, -239)
 	_upgrade_button.pressed.connect(add_boiler)
 	_conveyor_button = _make_upgrade_button(184)
+	add_child(_conveyor_button)
 	_conveyor_button.position = Vector2(147, -38)
 	_conveyor_button.text = "Conveyor %d" % CONVEYOR_COST
 	_conveyor_button.tooltip_text = "Fit a conveyor to carry full bottles to the crate"
@@ -142,7 +83,6 @@ func _make_upgrade_button(width: float) -> Button:
 		button.add_theme_stylebox_override(style_name, paper)
 	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(color_name, Color("#543018"))
-	add_child(button)
 	return button
 
 func add_boiler() -> bool:
@@ -161,8 +101,7 @@ func install_conveyor() -> bool:
 	if not purchase_upgrade.is_valid() or not purchase_upgrade.call(CONVEYOR_COST):
 		return false
 	conveyor_installed = true
-	# The upgraded bench includes the same worktop, with the old shelf cut away.
-	$Sprite2D.hide()
+	artwork.show_clockwork()
 	conveyor.show()
 	bottle_crate.show_clockwork_crate()
 	_convey_waiting_bottle()
@@ -262,14 +201,7 @@ func _update_boilers() -> void:
 	if boiler_count < MAX_BOILERS:
 		_upgrade_button.text = "+ %d" % UPGRADE_COSTS[boiler_count - 1]
 		_upgrade_button.tooltip_text = "Add a boiler segment for %d coins" % UPGRADE_COSTS[boiler_count - 1]
-	var rise := (boiler_count - 1) * 81.0
-	_boiler_cap.position = Vector2(-123.9, -86.85 - rise)
-	_upgrade_button.position = Vector2(-192, -207 - rise)
-	_extension_pipe.points = PackedVector2Array([Vector2(-121.5, -123 - rise), Vector2(-121.5, -141 - rise), Vector2(43.5, -141 - rise), Vector2(43.5, -124.2)])
-	for lining in _extension_pipe.get_children():
-		lining.points = _extension_pipe.points
-	_extension_pipe.visible = true
-	steam_jets[0].position.y = -123.0 - rise
+	artwork.show_levels(boiler_count)
 	var any_heating := false
 	for index in range(MAX_BOILERS):
 		var batch := _boilers[index]
@@ -283,19 +215,8 @@ func _update_boilers() -> void:
 				status = "Collect bottle" if state == State.WAITING_FOR_PICKUP else "Bottling"
 				if state == State.CONVEYING:
 					status = "Moving to crate"
-		_boiler_labels[index].set_fruit(batch.get("fruit", &""))
-		_boiler_labels[index].tooltip_text = status
-		_boiler_labels[index].visible = index < boiler_count and not batch.is_empty()
-		var dial := gauge
 		any_heating = any_heating or heating
-		if index > 0:
-			_boiler_art[index - 1].visible = index < boiler_count
-			dial = _boiler_art[index - 1].get_node("Gauge")
-		if heating:
-			dial.play()
-		else:
-			dial.stop()
-			dial.frame = 0
+		artwork.set_row(index, batch.get("fruit", &""), status, heating)
 	furnace_fire.visible = any_heating
 	if any_heating:
 		furnace_fire.play()

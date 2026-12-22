@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://brof2ymh8bb3s" path="res://scenes/Bottle.tscn" id="2_dab3r"]
 [ext_resource type="Texture2D" uid="uid://bxqv6elf3hx7x" path="res://assets/furnace_fire_spritesheet.png" id="4_177eh"]
 [ext_resource type="Texture2D" uid="uid://lcqw7eqaktil" path="res://assets/godot_gauge_spritesheet.png" id="4_cf84v"]
-[ext_resource type="Texture2D" uid="uid://dwdwddx4wlwbk" path="res://assets/still_workshop_tall.png" id="5_workshop"]
+[ext_resource type="Script" uid="uid://jm78wrhk6n0s" path="res://scripts/CopperWorkshop.gd" id="5_workshop"]
 [ext_resource type="Shader" path="res://assets/still_pour.gdshader" id="6_pour"]
 [ext_resource type="PackedScene" path="res://scenes/PlumBrandyBottle.tscn" id="7_plum_bottle"]
 [ext_resource type="PackedScene" path="res://scenes/PearSchnappsBottle.tscn" id="8_pear_bottle"]
@@ -184,9 +184,15 @@ bottle_scene = ExtResource("2_dab3r")
 plum_bottle_scene = ExtResource("7_plum_bottle")
 pear_bottle_scene = ExtResource("8_pear_bottle")
 
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1550959470]
+[node name="Artwork" type="Node2D" parent="." unique_id=1550959470]
+texture_filter = 4
+script = ExtResource("5_workshop")
+
+[node name="Gauge" type="AnimatedSprite2D" parent="Artwork" unique_id=1571759785]
+modulate = Color(1, 0.96, 0.86, 1)
+position = Vector2(-82, -14)
 scale = Vector2(0.3, 0.3)
-texture = ExtResource("5_workshop")
+sprite_frames = SubResource("SpriteFrames_sdlpt")
 
 [node name="Conveyor" parent="." instance=ExtResource("12_conveyor")]
 visible = false
@@ -219,8 +225,9 @@ max_polyphony = 2
 
 [node name="FurnaceFire" type="AnimatedSprite2D" parent="." unique_id=1620229000]
 visible = false
-position = Vector2(-113.1, 101)
-scale = Vector2(0.13, 0.13)
+texture_filter = 4
+position = Vector2(-116, 97)
+scale = Vector2(0.18, 0.13)
 sprite_frames = SubResource("SpriteFrames_losng")
 frame_progress = 0.8443962
 
@@ -231,15 +238,11 @@ position = Vector2(0, 50)
 scale = Vector2(3.2, 3.2)
 texture = SubResource("GradientTexture2D_furnace_glow")
 
-[node name="Gauge" type="AnimatedSprite2D" parent="." unique_id=1571759785]
-z_index = 1
-position = Vector2(-92.1, -7.8)
-scale = Vector2(0.36, 0.36)
-sprite_frames = SubResource("SpriteFrames_sdlpt")
+[node name="LidMount" type="Node2D" parent="Artwork"]
 
-[node name="BoilerJointSteam" type="CPUParticles2D" parent="." unique_id=1517248436]
+[node name="BoilerJointSteam" type="CPUParticles2D" parent="Artwork/LidMount" unique_id=1517248436]
 visible = false
-position = Vector2(-121.5, -123)
+position = Vector2(-116, -112)
 emitting = false
 amount = 18
 texture = SubResource("GradientTexture2D_steam")

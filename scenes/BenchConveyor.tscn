@@ -3,7 +3,6 @@
 [ext_resource type="Script" path="res://scripts/BenchConveyor.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/bench_conveyor.png" id="2_clockwork"]
 [ext_resource type="Shader" path="res://assets/bench_conveyor.gdshader" id="3_motion"]
-[ext_resource type="Texture2D" path="res://assets/still_workshop_tall.png" id="4_workshop"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_motion"]
 resource_local_to_scene = true
@@ -22,12 +21,6 @@ texture = ExtResource("2_clockwork")
 centered = false
 region_enabled = true
 region_rect = Rect2(90, 385, 1430, 298)
-
-[node name="Workshop" type="Polygon2D" parent="."]
-position = Vector2(-230.4, -153.6)
-scale = Vector2(0.3, 0.3)
-texture = ExtResource("4_workshop")
-polygon = PackedVector2Array(0, 350, 1536, 350, 1536, 751, 715, 751, 715, 1024, 0, 1024)
 
 [node name="Belt" type="Polygon2D" parent="."]
 material = SubResource("ShaderMaterial_motion")
