@@ -126,6 +126,19 @@ func _setup_world_navigation() -> void:
 	var shop := SaplingShop.new()
 	$UI.add_child(shop)
 	shop.setup(self, controls, _camera)
+	if OS.is_debug_build():
+		var debug := preload("res://scripts/DebugDialog.gd").new()
+		$UI.add_child(debug)
+		debug.setup(self, controls, shop)
+		debug.add_animal("Pig", preload("res://assets/pig.png"), pig_visit_timer, _on_pig_visit_timeout.bind(true))
+		debug.add_animal("Squirrel", squirrel.texture, squirrel_peek_timer, _on_squirrel_peek_timeout.bind(true))
+		debug.add_animal("Fox", preload("res://assets/fox.png"), fox_visit_timer, _on_fox_visit_timeout)
+		debug.add_animal("Hedgehog", preload("res://assets/hedgehog.png"), hedgehog_visit_timer, _on_hedgehog_visit_timeout)
+
+func show_orchard() -> void:
+	var center := WORLD_TILE_WIDTH * 0.5
+	if not is_equal_approx(_camera.position.x, center):
+		_camera.pan_to(center)
 
 func planting_error(x: float) -> String:
 	if gold < sapling_cost:
@@ -211,24 +224,25 @@ func _buy_barrel_upgrade() -> void:
 func _schedule_pig_visit() -> void:
 	pig_visit_timer.start(randf_range(pig_visit_min, pig_visit_max))
 
-func _on_pig_visit_timeout() -> void:
+func _on_pig_visit_timeout(force_visit := false) -> void:
 	var fallen_fruits: Array = []
 	for tree in trees:
 		fallen_fruits.append_array(tree.get_fallen_fruits())
-	if pig_scene != null and not fallen_fruits.is_empty():
+	if pig_scene != null and (force_visit or not fallen_fruits.is_empty()):
 		var pig = pig_scene.instantiate()
 		pig.position = pig_entrance.position
 		add_child(pig)
-		await pig.visit(fallen_fruits)
+		await pig.visit(fallen_fruits, $Tree.global_position.x)
 		pig.queue_free()
 	_schedule_pig_visit()
 
 func _schedule_squirrel_peek() -> void:
 	squirrel_peek_timer.start(randf_range(9.0, 20.0))
 
-func _on_squirrel_peek_timeout() -> void:
+func _on_squirrel_peek_timeout(use_starting_tree := false) -> void:
 	var mature := trees.filter(func(tree): return tree.sapling_kind == &"")
-	var perch: Marker2D = mature.pick_random().get_node("SquirrelPerch")
+	var tree: Node2D = $Tree if use_starting_tree else mature.pick_random()
+	var perch: Marker2D = tree.get_node("SquirrelPerch")
 	var hidden_position := perch.global_position + Vector2(0, 58)
 	var peek_position := perch.global_position + Vector2(0, -14)
 	squirrel.global_position = hidden_position

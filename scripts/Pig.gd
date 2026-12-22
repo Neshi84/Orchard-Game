@@ -16,8 +16,10 @@ func _ready() -> void:
 		_animation_mesh = AnimalAnimationMesh.build(visual.texture.get_size() * 0.1)
 	visual.mesh = _animation_mesh
 
-func visit(fallen_fruits: Array) -> void:
+func visit(fallen_fruits: Array, fallback_x: float) -> void:
 	var exit_x := global_position.x
+	if fallen_fruits.is_empty():
+		await _walk_to(fallback_x)
 	fallen_fruits.sort_custom(func(a, b): return a.global_position.x < b.global_position.x)
 	for fruit in fallen_fruits:
 		if not is_instance_valid(fruit) or not fruit.is_on_ground():
