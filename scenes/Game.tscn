@@ -10,9 +10,14 @@
 [ext_resource type="PackedScene" path="res://scenes/PlumTree.tscn" id="9_plum_tree"]
 [ext_resource type="PackedScene" path="res://scenes/PearTree.tscn" id="11_pear_tree"]
 [ext_resource type="PackedScene" path="res://scenes/Pig.tscn" id="13_pig"]
+[ext_resource type="Script" path="res://scripts/Pigsty.gd" id="29_pigsty"]
+[ext_resource type="Texture2D" path="res://assets/pigsty.png" id="30_sty"]
+[ext_resource type="Texture2D" path="res://assets/fertilizer.png" id="31_bag"]
+[ext_resource type="Texture2D" path="res://assets/mud_pool.png" id="32_mud"]
 [ext_resource type="Texture2D" path="res://assets/squirrel_head.png" id="14_squirrel"]
 [ext_resource type="PackedScene" path="res://scenes/Fox.tscn" id="15_fox"]
 [ext_resource type="PackedScene" path="res://scenes/Hedgehog.tscn" id="16_hedgehog"]
+[ext_resource type="Texture2D" path="res://assets/hedgehog_stump.png" id="28_stump"]
 [ext_resource type="Texture2D" path="res://assets/bottle_crate.png" id="17_crate"]
 [ext_resource type="Script" path="res://scripts/BottleCrate.gd" id="18_crate_script"]
 [ext_resource type="Script" uid="uid://b2q4asmeq7lpd" path="res://scripts/OrderScroll.gd" id="19_order_scroll"]
@@ -110,7 +115,6 @@ shadow_offset = Vector2(0, 2)
 
 [node name="Game" type="Node2D" unique_id=644649877]
 script = ExtResource("1_78awf")
-pig_scene = ExtResource("13_pig")
 fox_scene = ExtResource("15_fox")
 hedgehog_scene = ExtResource("16_hedgehog")
 
@@ -289,8 +293,45 @@ position = Vector2(722.00006, 568.845)
 scale = Vector2(1.165, 1.165)
 shape = SubResource("RectangleShape2D_kvl6k")
 
-[node name="PigEntrance" type="Marker2D" parent="."]
-position = Vector2(-100, 988)
+[node name="Pigsty" type="Node2D" parent="."]
+position = Vector2(-1468, 988)
+script = ExtResource("29_pigsty")
+
+[node name="Shelter" type="Sprite2D" parent="Pigsty"]
+z_index = -1
+texture_filter = 4
+position = Vector2(-159, -141)
+scale = Vector2(0.29, 0.29)
+texture = ExtResource("30_sty")
+
+[node name="Mud" type="Sprite2D" parent="Pigsty"]
+z_index = -1
+texture_filter = 4
+position = Vector2(0, -5)
+scale = Vector2(0.12, 0.1)
+texture = ExtResource("32_mud")
+
+[node name="Pig" parent="Pigsty" instance=ExtResource("13_pig")]
+
+[node name="Bag" type="TextureButton" parent="Pigsty"]
+visible = false
+z_index = 4
+texture_filter = 4
+offset_left = -264.0
+offset_top = -106.0
+offset_right = -176.0
+offset_bottom = -18.0
+mouse_default_cursor_shape = 2
+ignore_texture_size = true
+stretch_mode = 5
+texture_normal = ExtResource("31_bag")
+
+[node name="Count" type="Label" parent="Pigsty/Bag"]
+offset_left = 56.0
+offset_top = 56.0
+mouse_filter = 2
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
 
 [node name="PigVisitTimer" type="Timer" parent="."]
 one_shot = true
@@ -312,8 +353,14 @@ position = Vector2(1345, 1000)
 [node name="FoxVisitTimer" type="Timer" parent="."]
 one_shot = true
 
-[node name="HedgehogEntrance" type="Marker2D" parent="."]
-position = Vector2(-100, 988)
+[node name="HedgehogHome" type="Node2D" parent="."]
+position = Vector2(-104, 988)
+
+[node name="Stump" type="Sprite2D" parent="HedgehogHome"]
+texture_filter = 4
+position = Vector2(3, -78)
+scale = Vector2(0.18, 0.18)
+texture = ExtResource("28_stump")
 
 [node name="HedgehogVisitTimer" type="Timer" parent="."]
 one_shot = true

@@ -3,7 +3,6 @@ extends Node2D
 ## Attach this to your root scene (e.g. Main.tscn).
 ## Routes fruit to the barrels, keeps bottle totals, and schedules wildlife.
 
-@export var pig_scene: PackedScene
 @export var pig_visit_min: float = 18.0
 @export var pig_visit_max: float = 34.0
 @export var fox_scene: PackedScene
@@ -40,14 +39,15 @@ const ROW_HEIGHT := 180.0
 @onready var robot_helper = $RobotHelper
 @onready var pip = $Pip
 @onready var bottle_crate = $BottleCrate
-@onready var pig_entrance: Marker2D = $PigEntrance
+@onready var pigsty = $Pigsty
+@onready var pig = $Pigsty/Pig
 @onready var pig_visit_timer: Timer = $PigVisitTimer
 @onready var squirrel: Sprite2D = $Squirrel
 @onready var squirrel_peek_timer: Timer = $SquirrelPeekTimer
 @onready var fox_entrance: Marker2D = $FoxEntrance
 @onready var fox_landing: Marker2D = $FoxLanding
 @onready var fox_visit_timer: Timer = $FoxVisitTimer
-@onready var hedgehog_entrance: Marker2D = $HedgehogEntrance
+@onready var hedgehog_home: Node2D = $HedgehogHome
 @onready var hedgehog_visit_timer: Timer = $HedgehogVisitTimer
 @onready var gold_count: Label = $UI/GoldNoticeBoard/Total/GoldCount
 @onready var order_scroll = $UI/OrderScroll
@@ -93,6 +93,7 @@ func _ready() -> void:
 	order_scroll.action.pressed.connect(_ship_order)
 	order_picker.chosen.connect(_accept_order)
 	pig_visit_timer.timeout.connect(_on_pig_visit_timeout)
+	pig.returned.connect(_schedule_pig_visit.unbind(1))
 	_schedule_pig_visit()
 	squirrel_peek_timer.timeout.connect(_on_squirrel_peek_timeout)
 	_schedule_squirrel_peek()
@@ -166,10 +167,13 @@ func _setup_world_navigation() -> void:
 		debug.add_animal("Pig", preload("res://assets/pig.png"), pig_visit_timer, _on_pig_visit_timeout.bind(true))
 		debug.add_animal("Squirrel", squirrel.texture, squirrel_peek_timer, _on_squirrel_peek_timeout.bind(true))
 		debug.add_animal("Fox", preload("res://assets/fox.png"), fox_visit_timer, _on_fox_visit_timeout)
-		debug.add_animal("Hedgehog", preload("res://assets/hedgehog.png"), hedgehog_visit_timer, _on_hedgehog_visit_timeout)
+		debug.add_animal("Hedgehog", preload("res://assets/hedgehog.png"), hedgehog_visit_timer, _on_hedgehog_visit_timeout.bind(true))
 	$UI.add_child(bench)
 	bench.setup(workshop, controls)
 	bench.closed.connect(_after_bench)
+	var fertilizer := preload("res://scripts/Fertilizer.gd").new()
+	$UI.add_child(fertilizer)
+	fertilizer.setup(controls, pigsty, trees, _camera)
 
 func show_orchard() -> void:
 	var center := WORLD_TILE_WIDTH * 0.5
@@ -181,6 +185,10 @@ func planting_error(x: float) -> String:
 		return "Not enough gold"
 	if x < _camera.world_left + TREE_CLEARANCE or x > _camera.world_right - TREE_CLEARANCE:
 		return "Too close to the edge"
+	if x < pigsty.position.x + 124.0 + TREE_CLEARANCE:
+		return "Too close to the pigsty"
+	if absf(x - hedgehog_home.position.x) < TREE_SPACING:
+		return "Too close to the hedgehog's stump"
 	# Reserve the entire rack and workshop, including future upgrades.
 	if x > platforms.position.x - 218.0 - TREE_CLEARANCE and x < bottle_crate.position.x + 67.0 + TREE_CLEARANCE:
 		return "Too close to the workshop"
@@ -260,16 +268,16 @@ func _schedule_pig_visit() -> void:
 	pig_visit_timer.start(randf_range(pig_visit_min, pig_visit_max))
 
 func _on_pig_visit_timeout(force_visit := false) -> void:
-	var fallen_fruits: Array = []
-	for tree in trees:
-		fallen_fruits.append_array(tree.get_fallen_fruits())
-	if pig_scene != null and (force_visit or not fallen_fruits.is_empty()):
-		var pig = pig_scene.instantiate()
-		pig.position = pig_entrance.position
-		add_child(pig)
-		await pig.visit(fallen_fruits, $Tree.global_position.x)
-		pig.queue_free()
-	_schedule_pig_visit()
+	if force_visit:
+		_camera.pan_to(pigsty.position.x)
+	else:
+		var fallen := 0
+		for tree in trees:
+			fallen += tree.get_fallen_fruits().size()
+		if fallen < 3:
+			pig_visit_timer.start(1.0)
+			return
+	pig.wake(trees)
 
 func _schedule_squirrel_peek() -> void:
 	squirrel_peek_timer.start(randf_range(9.0, 20.0))
@@ -308,6 +316,7 @@ func _on_fox_visit_timeout() -> void:
 			perches.append(platforms.get_child(-1).get_node("Slots").get_child(column))
 
 	var fox = fox_scene.instantiate()
+	fox.world_bounds = Vector2(_camera.world_left, _camera.world_right)
 	fox.position = fox_entrance.position
 	add_child(fox)
 	var exit_x := WORLD_TILE_WIDTH + 100.0
@@ -318,14 +327,13 @@ func _on_fox_visit_timeout() -> void:
 func _schedule_hedgehog_visit() -> void:
 	hedgehog_visit_timer.start(randf_range(14.0, 28.0))
 
-func _on_hedgehog_visit_timeout() -> void:
+func _on_hedgehog_visit_timeout(debug_visit := false) -> void:
+	if debug_visit:
+		_camera.pan_to((hedgehog_home.position.x + $PearTree.position.x) * 0.5)
 	var hedgehog = hedgehog_scene.instantiate()
-	hedgehog.position = hedgehog_entrance.position
+	hedgehog.position = hedgehog_home.position
 	add_child(hedgehog)
-	var exit_x := WORLD_TILE_WIDTH + 100.0
-	var first_tree_x: float = trees.front().global_position.x - 150.0
-	var last_tree_x: float = trees.back().global_position.x + 150.0
-	await hedgehog.cross_orchard(first_tree_x, last_tree_x, exit_x)
+	await hedgehog.forage(trees)
 	hedgehog.queue_free()
 	_schedule_hedgehog_visit()
 

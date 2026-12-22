@@ -1,14 +1,24 @@
 extends Area2D
 
+signal reached_door
+
 const Fruit = preload("res://scripts/Fruit.gd")
 const AnimalAnimationMesh = preload("res://scripts/AnimalAnimationMesh.gd")
 const STRIDE_LENGTH := 38.0
+const DOOR_STEP := 55.0
+const ESCAPE_SPEED := 350.0
 
 static var _animation_mesh: ArrayMesh
 
-var _walk: Tween
+var _trees: Array
+var _home: float
+var _door_x: float
+var _legs_left: int
+var _speed: float
+var _traveled: float
 var _curl_motion: Tween
 var _curled := false
+var _fox_alarm := false
 var _curl_amount := 0.0
 var _clear_time := 0.0
 
@@ -23,6 +33,7 @@ var _clear_time := 0.0
 @onready var _back_rest_x: float = back.position.x
 
 func _ready() -> void:
+	set_physics_process(false)
 	if _animation_mesh == null:
 		_animation_mesh = AnimalAnimationMesh.build(walking_sprite.texture.get_size() * 0.098)
 	walking_sprite.mesh = _animation_mesh
@@ -31,20 +42,38 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var fox := get_tree().get_first_node_in_group("fox") as Node2D
 	if fox != null and global_position.distance_squared_to(fox.global_position) < 105.0 * 105.0:
+		_fox_alarm = true
 		_clear_time = 0.0
 		if not _curled:
 			_curl_up()
-	elif _curled:
+		return
+	if _curled:
 		_clear_time += delta
 		if _clear_time >= 1.4:
 			_curled = false
 			_animate_curl(0.0, 0.24)
-			_curl_motion.tween_callback(_resume_walk)
+			_curl_motion.tween_callback(_uncurled)
+		return
+	if _curl_motion and _curl_motion.is_running():
+		return
+	_advance(delta)
+
+func sniffed_by_pig() -> bool:
+	if not is_physics_processing() or _curled or _fox_alarm or _legs_left == 0:
+		return false
+	_clear_time = 0.0
+	_curl_up()
+	return true
+
+func _uncurled() -> void:
+	if _fox_alarm:
+		_head_home(ESCAPE_SPEED)
+	else:
+		back.set_deferred("disabled", false)
 
 func _curl_up() -> void:
 	_curled = true
-	if _walk:
-		_walk.pause()
+	back.set_deferred("disabled", true)
 	_animate_curl(1.0, 0.18)
 	for icon in cargo.get_children():
 		var drop: Callable = icon.get_meta("drop_handler")
@@ -70,29 +99,75 @@ func _set_curl_pose(amount: float) -> void:
 	curled_sprite.scale = _curled_rest_scale * lerpf(0.83, 1.0, amount)
 	visual.position.y = -sin(amount * PI) * 4.0
 
-func _resume_walk() -> void:
-	if _walk:
-		_walk.play()
+func forage(trees: Array) -> void:
+	_trees = trees
+	_home = global_position.x
+	_legs_left = randi_range(3, 5) * 2
+	_start_leg(1.0, randf_range(180.0, 220.0))
+	await _doorway(true)
+	set_physics_process(true)
+	back.set_deferred("disabled", false)
+	await reached_door
+	await _doorway(false)
 
-func cross_orchard(first_tree_x: float, last_tree_x: float, exit_x: float) -> void:
-	await _walk_to(last_tree_x)
-	await _walk_to(first_tree_x)
-	await _walk_to(last_tree_x)
-	await _walk_to(exit_x)
-
-func _walk_to(target_x: float) -> void:
-	var direction := -1.0 if target_x < global_position.x else 1.0
-	facing.transform = Transform2D(Vector2(direction, 0), Vector2(0, 1), Vector2.ZERO)
+func _start_leg(direction: float, speed: float) -> void:
+	_speed = speed
+	_traveled = 0.0
+	facing.transform = Transform2D(Vector2(direction, 0), Vector2.DOWN, Vector2.ZERO)
 	back.position.x = _back_rest_x * direction
-	var distance := absf(target_x - global_position.x)
-	var duration := distance / 175.0
-	_walk = create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	_walk.tween_property(self, "global_position:x", target_x, duration)
-	_walk.tween_method(_set_walk_pose.bind(distance), 0.0, distance, duration)
-	if _curled or (_curl_motion and _curl_motion.is_running()):
-		_walk.pause()
-	await _walk.finished
-	_walk = null
+
+func _advance(delta: float) -> void:
+	# Game keeps this shared array sorted, including trees planted mid-run.
+	var direction := facing.transform.x.x
+	var target := _door_x
+	if _legs_left > 0:
+		var tree: Node2D = _trees.back() if direction > 0 else _trees.front()
+		target = tree.global_position.x
+	var previous := global_position.x
+	global_position.x = move_toward(previous, target, _speed * delta)
+	_traveled += absf(global_position.x - previous)
+	var remaining := absf(target - global_position.x)
+	_set_walk_pose(_traveled, _traveled + remaining)
+	if remaining > 0.0:
+		return
+	if _legs_left == 0:
+		reached_door.emit()
+		return
+	_legs_left -= 1
+	if _legs_left == 0:
+		_head_home(_speed)
+	else:
+		_start_leg(-direction, randf_range(180.0, 220.0))
+
+func _head_home(speed: float) -> void:
+	_legs_left = 0
+	# Approach from the current side, even when startled right at the opening.
+	_door_x = _home + clampf(global_position.x - _home, -DOOR_STEP, DOOR_STEP)
+	_start_leg(1.0 if global_position.x < _home else -1.0, speed)
+
+func _doorway(leaving: bool) -> void:
+	set_physics_process(false)
+	back.set_deferred("disabled", true)
+	var trip := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	var pose := _door_pose.bind(DOOR_STEP if leaving else global_position.x - _home)
+	if leaving:
+		pose.call(0.0)
+		trip.tween_method(pose, 0.0, 0.55, 0.42)
+		trip.tween_interval(0.32)
+		trip.tween_method(pose, 0.55, 1.0, 0.26)
+	else:
+		trip.tween_method(pose, 1.0, 0.0, 0.66)
+	await trip.finished
+
+func _door_pose(depth: float, offset: float) -> void:
+	# Step down from the hollow into the foreground, with the feet as the pivot.
+	global_position.x = _home + offset * depth * depth * depth
+	visual.scale = Vector2.ONE * lerpf(0.52, 1.0, depth)
+	visual.modulate = Color(0.09, 0.035, 0.015, 0).lerp(Color.WHITE, smoothstep(0.0, 0.68, depth))
+	_set_walk_pose(depth * STRIDE_LENGTH * 2.0, STRIDE_LENGTH * 2.0)
+	visual.position.y -= (1.0 - depth) * 24.0
+	# Stow even a tall stack of fruit as the quills slip inside the arch.
+	cargo.scale = Vector2.ONE * smoothstep(0.52, 1.0, depth)
 
 func _set_walk_pose(traveled: float, distance: float) -> void:
 	var phase := traveled * TAU / STRIDE_LENGTH

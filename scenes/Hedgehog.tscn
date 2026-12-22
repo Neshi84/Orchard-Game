@@ -12,7 +12,7 @@ shader = ExtResource("4_animation")
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_back"]
 size = Vector2(49, 22)
 
-[node name="Hedgehog" type="Area2D"]
+[node name="Hedgehog" type="Area2D" groups=["hedgehog"]]
 z_index = 5
 collision_layer = 0
 input_pickable = false

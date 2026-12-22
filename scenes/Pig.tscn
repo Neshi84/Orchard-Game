@@ -3,17 +3,32 @@
 [ext_resource type="Script" path="res://scripts/Pig.gd" id="1_pig"]
 [ext_resource type="Texture2D" path="res://assets/pig.png" id="2_pig"]
 [ext_resource type="Shader" path="res://assets/pig_animation.gdshader" id="3_animation"]
+[ext_resource type="AudioStream" path="res://assets/audio/pig_squeal.wav" id="4_squeal"]
+[ext_resource type="Texture2D" path="res://assets/pig_sleep.png" id="5_sleep"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_pig"]
 resource_local_to_scene = true
 shader = ExtResource("3_animation")
 shader_parameter/head_dip = 0.0
+shader_parameter/sleeping_pose = ExtResource("5_sleep")
 
 [node name="Pig" type="Node2D"]
-z_index = 2
+z_index = 7
 script = ExtResource("1_pig")
 
 [node name="Visual" type="MeshInstance2D" parent="."]
+texture_filter = 4
 position = Vector2(0, -32)
 texture = ExtResource("2_pig")
 material = SubResource("ShaderMaterial_pig")
+
+[node name="ClickArea" type="Control" parent="."]
+offset_left = -61.0
+offset_top = -63.0
+offset_right = 61.0
+offset_bottom = 1.0
+mouse_default_cursor_shape = 2
+
+[node name="Squeal" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4_squeal")
+volume_db = -8.0

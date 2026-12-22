@@ -13,7 +13,10 @@ signal fruit_collected(fruit)
 const SAPLING = preload("res://assets/sapling.png")
 const GROW_SECONDS := 30.0
 const GROUND_Y := 964.0
+const BOOST_SECONDS := 30.0
 var sapling_kind: StringName
+var fertilizer_left := 0.0
+var _until_fruit := 0.0
 
 @export var fruit_scene: PackedScene
 @export var max_fruits: int = 5
@@ -29,7 +32,7 @@ func _ready() -> void:
 		spawn_points = get_node("SpawnPoints").get_children()
 	if sapling_kind != &"":
 		await _grow_sapling()
-	_schedule_next_spawn()
+	_until_fruit = randf_range(spawn_interval_min, spawn_interval_max)
 
 func _grow_sapling() -> void:
 	var crown: Sprite2D = $Sprite2D
@@ -63,11 +66,22 @@ func _grow_sapling() -> void:
 	shoot.queue_free()
 	sapling_kind = &""
 
-func _schedule_next_spawn() -> void:
-	var wait_time := randf_range(spawn_interval_min, spawn_interval_max)
-	await get_tree().create_timer(wait_time).timeout
-	_try_spawn_fruit()
-	_schedule_next_spawn()
+func fertilize() -> bool:
+	if sapling_kind != &"" or fertilizer_left > 0.0:
+		return false
+	fertilizer_left = BOOST_SECONDS
+	return true
+
+func _process(delta: float) -> void:
+	if sapling_kind != &"":
+		return
+	# Advance the current growth interval twice as fast while fertilized.
+	var boosted := minf(delta, fertilizer_left)
+	fertilizer_left -= boosted
+	_until_fruit -= delta + boosted
+	if _until_fruit <= 0.0:
+		_try_spawn_fruit()
+		_until_fruit = randf_range(spawn_interval_min, spawn_interval_max)
 
 func _try_spawn_fruit() -> void:
 	if not fruit_scene or spawn_points.is_empty():
