@@ -1,0 +1,34 @@
+extends RefCounted
+
+# Slot centers in blueprint coordinates. A model can provide its own recipe.
+const STANDARD := {
+	"head": Vector2(318, 84), "body": Vector2(318, 238),
+	"left_hand": Vector2(111, 238), "right_hand": Vector2(525, 238),
+	"left_foot": Vector2(215, 391), "right_foot": Vector2(421, 391),
+	"engine": Vector2(111, 84)
+}
+const MODELS := {
+	"kettle": {"name": "Kettle", "scene": preload("res://scenes/RobotHelper.tscn"),
+		"role": "ground", "recipe": STANDARD, "accent": Color("#ffb652")},
+	"rivet": {"name": "Rivet", "scene": preload("res://scenes/Rivet.tscn"),
+		"role": "tree", "recipe": STANDARD, "accent": Color("#ff7762")}
+}
+
+static func parts(model: String) -> Array[String]:
+	var result: Array[String] = []
+	for slot in MODELS[model].recipe:
+		result.append(model + "/" + slot)
+	return result
+
+static func all_parts() -> Array[String]:
+	var result: Array[String] = []
+	for model in MODELS:
+		result.append_array(parts(model))
+	return result
+
+static func part_name(id: String) -> String:
+	var part := id.get_slice("/", 1)
+	return "Small steam engine" if part == "engine" else part.replace("_", " ").capitalize()
+
+static func describe(id: String) -> String:
+	return "%s · %s" % [MODELS[id.get_slice("/", 0)].name, part_name(id)]

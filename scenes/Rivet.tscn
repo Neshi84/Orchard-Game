@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/Rivet.gd" id="1_picker"]
 [ext_resource type="Script" path="res://scripts/RivetArtwork.gd" id="2_art"]
+[ext_resource type="PackedScene" path="res://scenes/RobotFruitPicker.tscn" id="3_picker"]
 
 [sub_resource type="Gradient" id="Steam"]
 offsets = PackedFloat32Array(0, 0.63, 0.84, 1)
@@ -53,3 +54,16 @@ local_coords = false
 [node name="HeldFruit" type="Node2D" parent="Artwork"]
 
 [node name="Foreground" type="Node2D" parent="Artwork"]
+
+[node name="ClickArea" type="Control" parent="."]
+offset_left = -70.0
+offset_top = -155.0
+offset_right = 70.0
+mouse_default_cursor_shape = 2
+tooltip_text = "Choose fruit for Rivet"
+
+[node name="FruitPicker" parent="." instance=ExtResource("3_picker")]
+title = "Rivet"
+
+[connection signal="gui_input" from="ClickArea" to="FruitPicker" method="open_on_click"]
+[connection signal="fruit_selected" from="FruitPicker" to="." method="_on_fruit_selected"]

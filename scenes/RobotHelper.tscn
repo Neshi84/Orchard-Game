@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/RobotHelper.gd" id="1_robot"]
 [ext_resource type="PackedScene" path="res://scenes/RobotArtwork.tscn" id="2_art"]
-[ext_resource type="Theme" path="res://assets/robot_picker_theme.tres" id="3_picker_theme"]
+[ext_resource type="PackedScene" path="res://scenes/RobotFruitPicker.tscn" id="3_picker"]
 
 [node name="RobotHelper" type="Node2D"]
 z_index = 4
@@ -23,26 +23,8 @@ offset_right = 70.0
 mouse_default_cursor_shape = 2
 tooltip_text = "Choose fruit for the robot"
 
-[node name="FruitPicker" type="PopupPanel" parent="."]
+[node name="FruitPicker" parent="." instance=ExtResource("3_picker")]
 title = "Robot helper"
-theme = ExtResource("3_picker_theme")
 
-[node name="Contents" type="VBoxContainer" parent="FruitPicker"]
-theme_override_constants/separation = 10
-
-[node name="Title" type="Label" parent="FruitPicker/Contents"]
-theme_type_variation = &"PickerTitle"
-text = "Robot helper"
-horizontal_alignment = 1
-
-[node name="Hint" type="Label" parent="FruitPicker/Contents"]
-theme_override_font_sizes/font_size = 19
-text = "Choose one fruit. Uncheck it to collect any fruit."
-horizontal_alignment = 1
-
-[node name="FruitChoices" type="VBoxContainer" parent="FruitPicker/Contents"]
-
-[node name="Done" type="Button" parent="FruitPicker/Contents"]
-custom_minimum_size = Vector2(118, 42)
-size_flags_horizontal = 4
-text = "Done"
+[connection signal="gui_input" from="ClickArea" to="FruitPicker" method="open_on_click"]
+[connection signal="fruit_selected" from="FruitPicker" to="." method="_on_fruit_selected"]

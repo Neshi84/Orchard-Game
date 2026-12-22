@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/RobotFruitPicker.gd" id="1_picker"]
+[ext_resource type="Theme" path="res://assets/robot_picker_theme.tres" id="2_theme"]
+
+[node name="FruitPicker" type="PopupPanel"]
+theme = ExtResource("2_theme")
+script = ExtResource("1_picker")
+
+[node name="Contents" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Contents"]
+theme_type_variation = &"PickerTitle"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="Contents"]
+theme_override_font_sizes/font_size = 19
+text = "Choose one fruit. Uncheck it to collect any fruit."
+horizontal_alignment = 1
+
+[node name="FruitChoices" type="VBoxContainer" parent="Contents"]
+
+[node name="Done" type="Button" parent="Contents"]
+custom_minimum_size = Vector2(118, 42)
+size_flags_horizontal = 4
+text = "Done"

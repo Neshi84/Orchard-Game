@@ -10,6 +10,8 @@ const BASKET_CLEARANCE := 96.0
 
 var trees: Array
 var has_room: Callable
+var claimed: Callable
+var selected_fruit: StringName
 var world_bounds := Vector2(-INF, INF)
 var _last_tree: Node2D
 var _patrol := 1
@@ -20,10 +22,19 @@ var _search_in := 0.0
 
 @onready var artwork: Artwork = $Artwork
 
+func _on_fruit_selected(kind: StringName) -> void:
+	selected_fruit = kind
+	_search_in = 0.0
+
+func _can_pick(fruit: Fruit) -> bool:
+	return fruit.state == Fruit.State.RIPE \
+		and (selected_fruit == &"" or fruit.fruit_kind == selected_fruit) \
+		and has_room.call(fruit.fruit_kind)
+
 func _physics_process(delta: float) -> void:
 	if _busy:
 		return
-	if not is_instance_valid(_target) or _target.state != Fruit.State.RIPE or not has_room.call(_target.fruit_kind):
+	if not is_instance_valid(_target) or not _can_pick(_target):
 		_search_in -= delta
 		if _search_in > 0.0:
 			return
@@ -64,7 +75,7 @@ func _next_fruit() -> Fruit:
 
 func _ripe_fruit(tree) -> Fruit:
 	for fruit: Fruit in tree.active_fruits:
-		if fruit.state == Fruit.State.RIPE and has_room.call(fruit.fruit_kind):
+		if _can_pick(fruit) and (not claimed.is_valid() or not claimed.call(fruit)):
 			return fruit
 	return null
 
@@ -72,8 +83,8 @@ func _pick() -> void:
 	_busy = true
 	_last_tree = _target.get_parent()
 	await artwork.reach_for(_target.global_position)
-	# A ripe fruit can still fall before the jaws close.
-	if is_instance_valid(_target) and _target.try_pick():
+	# The selection can change while the claw is extending.
+	if is_instance_valid(_target) and _can_pick(_target) and _target.try_pick():
 		await artwork.stow(_target)
 		_target._get_collected()
 	else:

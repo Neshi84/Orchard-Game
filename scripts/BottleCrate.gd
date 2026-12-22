@@ -24,11 +24,26 @@ func store_bottle(bottle: Node2D, slot: Marker2D) -> void:
 	bottle.reparent(slot)
 	bottle.z_index = 0
 
-func clear_bottles() -> void:
+func show_stock(stock: Dictionary[StringName, int], scenes: Dictionary) -> void:
+	# A pickup already counts while it flies into the crate. Replace those
+	# visuals too, so a late arrival cannot put a shipped item back on display.
 	_clear_container(in_transit)
 	for slot in slots.get_children():
 		_clear_container(slot)
 	_next_slot = 0
+	# Show one of each remaining variety before filling any spare slots.
+	for layer in slots.get_child_count():
+		for kind in stock:
+			if stock[kind] <= layer:
+				continue
+			var item = scenes[kind].instantiate()
+			slots.get_child(_next_slot).add_child(item)
+			item.set_fill_level(1.0)
+			item.scale = item.STORED_SCALE
+			item.z_index = 0
+			_next_slot = (_next_slot + 1) % slots.get_child_count()
+			if _next_slot == 0:
+				return
 
 func _clear_container(container: Node) -> void:
 	for bottle in container.get_children():
