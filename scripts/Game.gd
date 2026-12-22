@@ -206,7 +206,6 @@ func _buy_barrel_upgrade() -> void:
 		var platform := PLATFORM_SCENE.instantiate()
 		platform.position.y = -(platforms.get_child_count() + 1) * ROW_HEIGHT
 		platforms.add_child(platform)
-		pip.perch.position.y = -platforms.get_child_count() * ROW_HEIGHT
 	else:
 		if not _purchase_upgrade(barrel_cost):
 			return
