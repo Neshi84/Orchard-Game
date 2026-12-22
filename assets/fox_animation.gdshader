@@ -5,6 +5,9 @@ uniform float run_weight = 0.0;
 uniform float leap = 0.0;
 uniform float landing = 0.0;
 uniform vec2 snout_offset = vec2(0.0);
+uniform float crouch = 0.0;
+uniform float wiggle = 0.0;
+uniform float digging = 0.0;
 
 float band(float position, float left, float center, float right) {
 	return smoothstep(left, center, position) * (1.0 - smoothstep(center, right, position));
@@ -33,6 +36,14 @@ void vertex() {
 	VERTEX.y += tail * (sin(TIME * 3.0) * 1.4 + sin(run_phase - 0.8) * 5.0 * run_weight - 8.0 * leap);
 	float ears = band(UV.x, 0.64, 0.78, 0.89) * (1.0 - smoothstep(0.20, 0.42, UV.y));
 	VERTEX.x -= ears * (2.5 * (1.0 + sin(run_phase)) * run_weight + 5.0 * leap);
+
+	float chest = smoothstep(0.43, 0.86, UV.x);
+	VERTEX.y += (5.0 + chest * 9.0) * (1.0 - paw_height) * crouch;
+	VERTEX.y += (1.0 - chest) * (1.0 - paw_height) * wiggle * 4.0;
+	VERTEX.x += (1.0 - chest) * wiggle * 3.0;
+	float scratch = TIME * 21.0 + forepaw_offset * 3.0;
+	VERTEX += vec2(cos(scratch) * 7.0, -abs(sin(scratch)) * 5.0) * front * digging;
+	VERTEX.y += chest * (1.0 - paw_height) * sin(TIME * 21.0) * 3.0 * digging;
 
 	// The mouth marker uses this same offset when the fox reaches for a bottle.
 	VERTEX += smoothstep(0.68, 0.89, UV.x) * snout_offset;

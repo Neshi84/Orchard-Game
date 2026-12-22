@@ -7,6 +7,7 @@ var world_left := 0.0
 var world_right := 1920.0
 var follow_robot := true
 var target: Node2D
+var _preview: Node2D
 var _center_x := 960.0
 var _dragging := false
 
@@ -20,11 +21,15 @@ func _process(delta: float) -> void:
 	if not is_zero_approx(axis):
 		follow_robot = false
 		_center_x += clampf(axis, -1, 1) * pan_speed * delta
+	elif is_instance_valid(_preview):
+		_center_x = lerpf(_center_x, _preview.global_position.x, 1.0 - exp(-follow_smoothing * delta))
 	elif follow_robot and is_instance_valid(target) and not _dragging:
 		# Leave room for the player to see the orchard ahead.
 		var margin := _half_width() * 0.55
 		var desired := clampf(_center_x, target.global_position.x - margin, target.global_position.x + margin)
 		_center_x = lerpf(_center_x, desired, 1.0 - exp(-follow_smoothing * delta))
+	if _dragging or not is_zero_approx(axis):
+		end_preview()
 	_apply_center()
 
 func _input(event: InputEvent) -> void:
@@ -42,13 +47,22 @@ func _input(event: InputEvent) -> void:
 		_center_x -= event.relative.x / zoom.x
 		_apply_center()
 
+func preview(animal: Node2D) -> void:
+	pan_to(animal.global_position.x)
+	_preview = animal
+
+func end_preview() -> void:
+	_preview = null
+
 func follow_target() -> void:
+	end_preview()
 	follow_robot = true
 	if is_instance_valid(target):
 		_center_x = target.global_position.x
 		_apply_center()
 
 func pan_to(x: float) -> void:
+	end_preview()
 	follow_robot = false
 	_center_x = x
 	_apply_center()

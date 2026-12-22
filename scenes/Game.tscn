@@ -18,6 +18,8 @@
 [ext_resource type="Texture2D" path="res://assets/mud_pool.png" id="32_mud"]
 [ext_resource type="Texture2D" path="res://assets/squirrel_head.png" id="14_squirrel"]
 [ext_resource type="PackedScene" path="res://scenes/Fox.tscn" id="15_fox"]
+[ext_resource type="Script" path="res://scripts/FoxDen.gd" id="35_den"]
+[ext_resource type="Texture2D" path="res://assets/fox_den.png" id="36_den"]
 [ext_resource type="PackedScene" path="res://scenes/Hedgehog.tscn" id="16_hedgehog"]
 [ext_resource type="Texture2D" path="res://assets/hedgehog_stump.png" id="28_stump"]
 [ext_resource type="Texture2D" path="res://assets/bottle_crate.png" id="17_crate"]
@@ -359,8 +361,16 @@ texture = ExtResource("14_squirrel")
 [node name="SquirrelPeekTimer" type="Timer" parent="."]
 one_shot = true
 
-[node name="FoxEntrance" type="Marker2D" parent="."]
-position = Vector2(-100, 1000)
+[node name="FoxDen" type="Node2D" parent="."]
+position = Vector2(3585, 990)
+script = ExtResource("35_den")
+
+[node name="Rocks" type="Sprite2D" parent="FoxDen"]
+z_index = -1
+texture_filter = 4
+position = Vector2(7, -99)
+scale = Vector2(0.235, 0.235)
+texture = ExtResource("36_den")
 
 [node name="FoxLanding" type="Marker2D" parent="."]
 position = Vector2(1345, 1000)

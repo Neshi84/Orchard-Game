@@ -3,24 +3,52 @@
 [ext_resource type="Script" path="res://scripts/Fox.gd" id="1_fox"]
 [ext_resource type="Texture2D" path="res://assets/fox.png" id="2_fox"]
 [ext_resource type="Shader" path="res://assets/fox_animation.gdshader" id="3_animation"]
+[ext_resource type="Texture2D" path="res://assets/fox_poses.png" id="4_poses"]
+[ext_resource type="Shader" path="res://assets/fox_rest.gdshader" id="5_rest"]
+[ext_resource type="Texture2D" path="res://assets/gold_coin.svg" id="6_coin"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_fox"]
 resource_local_to_scene = true
 shader = ExtResource("3_animation")
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rest"]
+resource_local_to_scene = true
+shader = ExtResource("5_rest")
+
 [node name="Fox" type="Node2D" groups=["fox"]]
 z_index = 6
 script = ExtResource("1_fox")
 
-[node name="Visual" type="Node2D" parent="."]
+[node name="Facing" type="Node2D" parent="."]
+texture_filter = 4
+
+[node name="Visual" type="Node2D" parent="Facing"]
 position = Vector2(0, -26.4)
 scale = Vector2(1.1, 1.1)
 
-[node name="Body" type="MeshInstance2D" parent="Visual"]
+[node name="Body" type="MeshInstance2D" parent="Facing/Visual"]
 texture = ExtResource("2_fox")
 material = SubResource("ShaderMaterial_fox")
 
-[node name="BottleCarry" type="Marker2D" parent="Visual"]
+[node name="Rest" type="MeshInstance2D" parent="Facing"]
+visible = false
+material = SubResource("ShaderMaterial_rest")
+texture = ExtResource("4_poses")
+
+[node name="Find" type="Sprite2D" parent="Facing/Visual"]
+visible = false
+position = Vector2(56, 11)
+scale = Vector2(0.34, 0.34)
+texture = ExtResource("6_coin")
+
+[node name="BottleCarry" type="Marker2D" parent="Facing/Visual"]
 position = Vector2(57, 2)
 rotation = -1.309
 scale = Vector2(0.590909, 0.590909)
+
+[node name="ClickArea" type="Control" parent="."]
+offset_left = -70.0
+offset_top = -66.0
+offset_right = 70.0
+offset_bottom = 2.0
+mouse_default_cursor_shape = 2

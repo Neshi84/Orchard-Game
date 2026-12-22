@@ -9,6 +9,8 @@ var camera: Camera2D
 var selected: StringName
 var previous_x: float
 var was_following: bool
+var sunburst := false
+var rare_choice: Button
 var choices := {}
 var balance := Label.new()
 var dialog := PanelContainer.new()
@@ -71,6 +73,11 @@ func setup(world: Node2D, controls: VBoxContainer, world_camera: Camera2D) -> vo
 		var choice := _button(String(kind).capitalize(), _choose.bind(kind))
 		choices[kind] = choice
 		card.add_child(choice)
+	rare_choice = _button("", _choose.bind(&"apple", true))
+	rare_choice.icon = TreeScript.SAPLING
+	rare_choice.add_theme_constant_override("icon_max_width", 38)
+	rare_choice.tooltip_text = "Golden foliage and 50% faster apple production"
+	column.add_child(rare_choice)
 	var close := _button("Cancel", cancel)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)
@@ -112,6 +119,8 @@ func _button(caption: String, action: Callable) -> Button:
 	return button
 
 func open() -> void:
+	rare_choice.visible = game.rare_saplings > 0
+	rare_choice.text = "Sunburst apple  ×%d   •   Free to plant" % game.rare_saplings
 	balance.text = "%d gold each     •     You have %d gold" % [game.sapling_cost, game.gold]
 	for choice in choices.values():
 		choice.disabled = game.gold < game.sapling_cost
@@ -123,7 +132,8 @@ func open() -> void:
 	toolbar.hide()
 	show()
 
-func _choose(kind: StringName) -> void:
+func _choose(kind: StringName, rare := false) -> void:
+	sunburst = rare
 	selected = kind
 	previous_x = camera.position.x
 	was_following = camera.follow_robot
@@ -148,7 +158,7 @@ func _process(_delta: float) -> void:
 func _update_preview() -> void:
 	var mouse: Vector2 = game.get_local_mouse_position()
 	preview.position = Vector2(mouse.x, TreeScript.GROUND_Y)
-	var warning: String = game.planting_error(preview.position.x)
+	var warning: String = game.planting_error(preview.position.x, sunburst)
 	if mouse.y < 475:
 		warning = "Move down toward the grass"
 	var valid := warning.is_empty()
@@ -156,6 +166,10 @@ func _update_preview() -> void:
 	canopy.modulate = Color(1, 1, 1, 0.45) if valid else Color(1, 0.25, 0.17, 0.6)
 	hint.add_theme_color_override("font_color", Color("#edffd1") if valid else Color("#ffb499"))
 	var action := "Click to plant %s for %d gold" % [String(selected), game.sapling_cost]
+	if sunburst:
+		action = "Click to plant a free Sunburst apple tree"
+		if valid:
+			canopy.modulate = Color(1.65, 0.93, 0.43, 0.6)
 	hint.text = (action if valid else warning) + "\nA / D or middle drag to pan"
 
 func _gui_input(event: InputEvent) -> void:
@@ -165,7 +179,7 @@ func _gui_input(event: InputEvent) -> void:
 			cancel()
 		else:
 			var point: Vector2 = game.get_global_transform_with_canvas().affine_inverse() * event.position
-			if point.y >= 475 and game.plant_tree(selected, point.x):
+			if point.y >= 475 and game.plant_tree(selected, point.x, sunburst):
 				_finish()
 
 func _input(event: InputEvent) -> void:

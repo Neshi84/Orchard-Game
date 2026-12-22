@@ -42,10 +42,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var fox := get_tree().get_first_node_in_group("fox") as Node2D
 	if fox != null and global_position.distance_squared_to(fox.global_position) < 105.0 * 105.0:
-		_fox_alarm = true
-		_clear_time = 0.0
-		if not _curled:
-			_curl_up()
+		sniffed_by_fox()
 		return
 	if _curled:
 		_clear_time += delta
@@ -57,6 +54,15 @@ func _physics_process(delta: float) -> void:
 	if _curl_motion and _curl_motion.is_running():
 		return
 	_advance(delta)
+
+func sniffed_by_fox() -> bool:
+	if not is_physics_processing():
+		return false
+	_fox_alarm = true
+	_clear_time = 0.0
+	if not _curled:
+		_curl_up()
+	return true
 
 func sniffed_by_pig() -> bool:
 	if not is_physics_processing() or _curled or _fox_alarm or _legs_left == 0:

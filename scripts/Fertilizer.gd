@@ -45,9 +45,12 @@ func setup(controls: VBoxContainer, sty: Node2D, trees: Array, camera: Camera2D)
 	_refresh()
 
 func _collect(amount: int) -> void:
+	add_bags(amount)
+	_use_or_find()
+
+func add_bags(amount: int) -> void:
 	inventory += amount
 	_refresh()
-	_use_or_find()
 
 func _refresh() -> void:
 	_launcher.visible = not _selecting and (inventory > 0 or _sty.waiting > 0)

@@ -236,6 +236,9 @@ func take_full_bottle(carrier: Node2D) -> Area2D:
 	var bottle := _full_bottle
 	bottle.input_pickable = false
 	bottle.reparent(carrier, false)
+	# Recovered loot belongs to this batch, even if the next one has started.
+	bottle.collected.disconnect(_on_bottle_collected)
+	bottle.collected.connect(bottle_collected.emit.bind(_batch_fruit_kind), CONNECT_ONE_SHOT)
 	_advance_batch()
 	return bottle
 

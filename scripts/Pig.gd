@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 
 func _check_neighbors() -> void:
 	var fox = get_tree().get_first_node_in_group("fox")
-	if fox and global_position.distance_to(fox.global_position) < 175.0 and fox.chase_away(global_position.x):
+	if fox and global_position.distance_to(fox.global_position) < 175.0 and fox.chase_away(global_position.x, visual.scale.x):
 		_fox = fox
 		match state:
 			State.NAP: _resume = State.SHADE

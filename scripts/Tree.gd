@@ -16,6 +16,7 @@ const GROW_SECONDS := 30.0
 const GROUND_Y := 964.0
 const BOOST_SECONDS := 30.0
 var sapling_kind: StringName
+var sunburst := false
 var fertilizer_left := 0.0
 var _until_fruit := 0.0
 
@@ -29,6 +30,10 @@ var spawn_points: Array = []
 var accept_fruit: Callable
 
 func _ready() -> void:
+	if sunburst:
+		$Sprite2D.self_modulate = Color(1.65, 0.93, 0.43)
+		spawn_interval_min /= 1.5
+		spawn_interval_max /= 1.5
 	if has_node("SpawnPoints"):
 		spawn_points = get_node("SpawnPoints").get_children()
 	if sapling_kind != &"":
@@ -47,6 +52,7 @@ func _grow_sapling() -> void:
 	crown.hide()
 	var shoot := Sprite2D.new()
 	shoot.texture = SAPLING
+	shoot.self_modulate = $Sprite2D.self_modulate
 	shoot.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	shoot.position = roots
 	shoot.offset.y = -SAPLING.get_height() * 0.44

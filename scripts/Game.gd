@@ -45,7 +45,7 @@ const ROW_HEIGHT := 180.0
 @onready var pig_visit_timer: Timer = $PigVisitTimer
 @onready var squirrel: Sprite2D = $Squirrel
 @onready var squirrel_peek_timer: Timer = $SquirrelPeekTimer
-@onready var fox_entrance: Marker2D = $FoxEntrance
+@onready var fox_den = $FoxDen
 @onready var fox_landing: Marker2D = $FoxLanding
 @onready var fox_visit_timer: Timer = $FoxVisitTimer
 @onready var hedgehog_home: Node2D = $HedgehogHome
@@ -61,6 +61,8 @@ var current_order: Order
 var workshop := Progress.new()
 var bench := Bench.new()
 var _helpers: Array[Node2D] = []
+var _fox_trips: Array[String] = []
+var rare_saplings := 0
 var gold := 0:
 	set(value):
 		gold = value
@@ -113,6 +115,7 @@ func _draw() -> void:
 		var foot: Vector2 = barrels[column].position + Vector2(-66, 159)
 		_shadow(foot, 61)
 	_shadow(hedgehog_home.position - Vector2(0, 15), 138)
+	_shadow(fox_den.position - Vector2(0, 16), 191)
 	_shadow(pip.position + Vector2(0, 198), 31)
 	_shadow(still.position + Vector2(-116, 132), 117)
 	_shadow(still.position + Vector2(98, 132), 127)
@@ -182,7 +185,7 @@ func _setup_world_navigation() -> void:
 		debug.setup(self, controls, shop)
 		debug.add_animal("Pig", preload("res://assets/pig.png"), pig_visit_timer, _on_pig_visit_timeout.bind(true))
 		debug.add_animal("Squirrel", squirrel.texture, squirrel_peek_timer, _on_squirrel_peek_timeout.bind(true))
-		debug.add_animal("Fox", preload("res://assets/fox.png"), fox_visit_timer, _on_fox_visit_timeout)
+		debug.add_animal("Fox", preload("res://assets/fox.png"), fox_visit_timer, _on_fox_visit_timeout.bind(true))
 		debug.add_animal("Hedgehog", preload("res://assets/hedgehog.png"), hedgehog_visit_timer, _on_hedgehog_visit_timeout.bind(true))
 	$UI.add_child(bench)
 	bench.setup(workshop, controls)
@@ -190,19 +193,31 @@ func _setup_world_navigation() -> void:
 	var fertilizer := preload("res://scripts/Fertilizer.gd").new()
 	$UI.add_child(fertilizer)
 	fertilizer.setup(controls, pigsty, trees, _camera)
+	fox_den.setup(controls, _camera)
+	fox_den.reward.connect(_receive_find)
+
+func _receive_find(item: String) -> void:
+	match item:
+		"gold": gold += 5
+		"sapling": rare_saplings += 1
+		"fertilizer": $UI/Fertilizer.add_bags(1)
 
 func show_orchard() -> void:
 	var center := WORLD_TILE_WIDTH * 0.5
 	if not is_equal_approx(_camera.position.x, center):
 		_camera.pan_to(center)
 
-func planting_error(x: float) -> String:
-	if gold < sapling_cost:
+func planting_error(x: float, sunburst := false) -> String:
+	if sunburst and rare_saplings <= 0:
+		return "No Sunburst saplings left"
+	if not sunburst and gold < sapling_cost:
 		return "Not enough gold"
 	if x < _camera.world_left + TREE_CLEARANCE or x > _camera.world_right - TREE_CLEARANCE:
 		return "Too close to the edge"
 	if x < pigsty.position.x + 124.0 + TREE_CLEARANCE:
 		return "Too close to the pigsty"
+	if x > fox_den.position.x - 200.0 - TREE_CLEARANCE:
+		return "Too close to the fox den"
 	if absf(x - hedgehog_home.position.x) < TREE_SPACING:
 		return "Too close to the hedgehog's stump"
 	# Reserve the entire rack and workshop, including future upgrades.
@@ -213,8 +228,8 @@ func planting_error(x: float) -> String:
 			return "Too close to another tree"
 	return ""
 
-func plant_tree(kind: StringName, x: float) -> bool:
-	if not varieties.has(kind) or not planting_error(x).is_empty():
+func plant_tree(kind: StringName, x: float, sunburst := false) -> bool:
+	if not varieties.has(kind) or (sunburst and kind != &"apple") or not planting_error(x, sunburst).is_empty():
 		return false
 	var template = varieties[kind]
 	var tree = load(template.scene_file_path).instantiate()
@@ -225,7 +240,11 @@ func plant_tree(kind: StringName, x: float) -> bool:
 	tree.max_fruits = template.max_fruits
 	tree.accept_fruit = _route_fruit
 	tree.sapling_kind = kind
-	gold -= sapling_cost
+	tree.sunburst = sunburst
+	if sunburst:
+		rare_saplings -= 1
+	else:
+		gold -= sapling_cost
 	add_child(tree)
 	trees.append(tree)
 	trees.sort_custom(func(a, b): return a.position.x < b.position.x)
@@ -301,6 +320,35 @@ func _schedule_squirrel_peek() -> void:
 func _on_squirrel_peek_timeout(use_starting_tree := false) -> void:
 	var mature := trees.filter(func(tree): return tree.sapling_kind == &"")
 	var tree: Node2D = $Tree if use_starting_tree else mature.pick_random()
+	_peek_from_tree(tree)
+
+func chase_squirrel(tree: Node2D) -> void:
+	squirrel_peek_timer.stop()
+	var original := squirrel.texture
+	var original_scale := squirrel.scale
+	squirrel.texture = preload("res://assets/squirrel_run.png")
+	squirrel.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	squirrel.scale = Vector2.ONE * 0.058
+	squirrel.flip_h = true
+	squirrel.rotation = 0
+	squirrel.z_index = 5
+	squirrel.show()
+	var roots := Vector2(tree.global_position.x, 966)
+	var chase := create_tween()
+	chase.tween_method(func(t: float):
+		squirrel.global_position = roots + Vector2(222 * (1.0 - t), -14 * absf(sin(t * PI * 4)))
+		squirrel.rotation = sin(t * TAU * 4) * 0.1
+	, 0.0, 1.0, 0.74)
+	chase.tween_property(squirrel, "rotation", PI / 2.0, 0.12)
+	chase.tween_property(squirrel, "global_position", tree.global_position, 0.39)
+	await chase.finished
+	squirrel.texture = original
+	squirrel.scale = original_scale
+	squirrel.flip_h = false
+	squirrel.z_index = 0
+	_peek_from_tree(tree)
+
+func _peek_from_tree(tree: Node2D) -> void:
 	var perch: Marker2D = tree.get_node("SquirrelPerch")
 	var hidden_position := perch.global_position + Vector2(0, 58)
 	var peek_position := perch.global_position + Vector2(0, -14)
@@ -321,7 +369,16 @@ func _on_squirrel_peek_timeout(use_starting_tree := false) -> void:
 func _schedule_fox_visit() -> void:
 	fox_visit_timer.start(randf_range(22.0, 40.0))
 
-func _on_fox_visit_timeout() -> void:
+func _on_fox_visit_timeout(debug_visit := false) -> void:
+	if fox_den.away:
+		return
+	if _fox_trips.is_empty():
+		_fox_trips.assign(["hunt", "squirrel", "raid"])
+		_fox_trips.shuffle()
+		if debug_visit:
+			_fox_trips.erase("hunt")
+			_fox_trips.append("hunt")
+	var trip: String = _fox_trips.pop_back()
 	# Cross the top row from left to right, landing on the deck in empty slots.
 	var perches: Array[Marker2D] = []
 	for column in BARRELS_PER_ROW:
@@ -332,11 +389,15 @@ func _on_fox_visit_timeout() -> void:
 			perches.append(platforms.get_child(-1).get_node("Slots").get_child(column))
 
 	var fox = fox_scene.instantiate()
-	fox.world_bounds = Vector2(_camera.world_left, _camera.world_right)
-	fox.position = fox_entrance.position
+	fox.position = fox_den.position
+	fox_den.away = true
 	add_child(fox)
-	var exit_x := WORLD_TILE_WIDTH + 100.0
-	await fox.cross_orchard(perches, fox_landing, exit_x, still.bottle_spawn_point, still.take_full_bottle)
+	if debug_visit:
+		_camera.preview(fox)
+	await fox.visit(self, trip, perches)
+	fox_den.away = false
+	if debug_visit:
+		_camera.end_preview()
 	fox.queue_free()
 	_schedule_fox_visit()
 
