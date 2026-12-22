@@ -36,6 +36,7 @@ static func snapshot(game) -> Dictionary:
 		"barrels": game.barrels.map(func(barrel): return barrel.snapshot()),
 		"station": game.still.snapshot(), "pip": game.pip.cargo.duplicate(),
 		"helpers": helpers, "jobs": game.crew.jobs.duplicate(true), "follow": game.crew.following,
+		"gear": game.crew.gear.snapshot(),
 		"bags": game.get_node("UI/Fertilizer").inventory, "sty": game.pigsty.waiting,
 		"guaranteed": game.pigsty._guaranteed, "lanterns": den.lanterns,
 		"stash": den.stash.duplicate(), "prizes": den._prizes.duplicate(),
@@ -76,6 +77,7 @@ static func restore(game, saved: Dictionary) -> void:
 	game.still.restore(saved.station)
 	game.pip.restore_delivery(saved.pip)
 	game.crew.following = saved.follow
+	game.crew.gear.restore(game._helpers, saved.get("gear", {}))
 	for robot in game._helpers:
 		var id: String = robot.get_meta("crew_id")
 		if saved.jobs.has(id):

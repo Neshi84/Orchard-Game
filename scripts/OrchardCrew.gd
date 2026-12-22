@@ -10,6 +10,7 @@ enum { FOLLOW, FREE, APPLE, PLUM, PEAR }
 var game
 var following := true
 var jobs := {}
+var gear := preload("res://scripts/assembly/RobotGear.gd").new()
 var _counts := {}
 var _delay := 0.0
 
@@ -18,6 +19,7 @@ func register(robot, model: String) -> void:
 	_counts[model] = index
 	var id := "%s %d" % [model.capitalize(), index]
 	robot.set_meta("crew_id", id)
+	gear.register(robot, model)
 	jobs[id] = {"mode": FOLLOW if following else FREE, "area": 0}
 	var badge := PanelContainer.new()
 	badge.name = "TaskBadge"
@@ -167,4 +169,4 @@ func refresh() -> void:
 		badge.reset_size()
 		badge.position = Vector2(-badge.size.x * 0.5, -193)
 		badge.visible = entry.mode >= APPLE or status.begins_with("Finishing") or status.begins_with("No ") or robot.get_node("ClickArea").get_global_rect().has_point(robot.get_global_mouse_position())
-		robot.get_node("ClickArea").tooltip_text = "%s  •  %s\nClick to manage" % [robot.get_meta("crew_id"), status]
+		robot.get_node("ClickArea").tooltip_text = "%s  •  %s\nClick to manage" % [gear.display_name(robot), status]

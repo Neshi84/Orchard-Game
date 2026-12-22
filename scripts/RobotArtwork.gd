@@ -2,6 +2,14 @@ extends Node2D
 
 signal grip_closed
 
+const GearArt = preload("res://scripts/assembly/GearArt.gd")
+const ENAMEL = preload("res://assets/robot_enamel.gdshader")
+const GAIT_SPEED := 170.0
+var tracks := GearArt.new("tracks")
+var engine := GearArt.new("twin")
+var vacuum := GearArt.new("vacuum")
+var _paint := ShaderMaterial.new()
+
 @onready var player: AnimationPlayer = $AnimationPlayer
 @onready var steam: CPUParticles2D = $Chassis/Chimney/SteamOutlet/BoilerSteam
 @onready var head: Node2D = $Chassis/Head
@@ -21,6 +29,20 @@ var _fruit_angle := 0.0
 var _sparkle := 0.0
 
 func _ready() -> void:
+	_paint.shader = ENAMEL
+	$Chassis/Boiler.material = _paint
+	# The original Kettle rig uses full-resolution texture coordinates.
+	for module in [tracks, engine, vacuum]:
+		module.scale = Vector2.ONE / scale.x
+		module.hide()
+	tracks.position = Vector2(656, 1031)
+	add_child(tracks)
+	move_child(tracks, $Chassis.get_index())
+	engine.position = Vector2(-48, -127)
+	$Chassis/Chimney.add_child(engine)
+	vacuum.position = $Chassis/FarArm.position
+	$Chassis.add_child(vacuum)
+	vacuum.visibility_changed.connect(func(): $Chassis/FarArm.visible = not vacuum.visible)
 	glints.draw.connect(_draw_glints)
 	_idle_delay = randf_range(2.5, 5.0)
 	_steam_burst = steam.duplicate()
@@ -37,6 +59,16 @@ func _ready() -> void:
 	_steam_burst.initial_velocity_max = 66.0
 	steam.get_parent().add_child(_steam_burst)
 
+func configure(parts: Array, paint: Color) -> void:
+	tracks.visible = "tracks" in parts
+	$NearHip.visible = not tracks.visible
+	$FarHip.visible = not tracks.visible
+	engine.visible = "twin" in parts
+	$Chassis/Chimney/Brass.visible = not engine.visible
+	_paint.set_shader_parameter("enamel", paint)
+	if player.current_animation != &"pickup":
+		vacuum.visible = "vacuum" in parts
+
 func _draw() -> void:
 	draw_set_transform(Vector2(656, 1177), 0.0, Vector2(1.0, 0.13))
 	draw_circle(Vector2.ZERO, 426.0, Color(0.18, 0.08, 0.0, 0.32), true, -1, true)
@@ -45,6 +77,8 @@ func _draw() -> void:
 func _physics_process(delta: float) -> void:
 	var clip := player.current_animation
 	var t := player.current_animation_position
+	if vacuum.visible:
+		vacuum.suction = smoothstep(0.12, 0.41, t) * (1.0 - smoothstep(0.78, 1.0, t)) if clip == &"pickup" else 0.0
 	var smile := 0.0
 	var look := Vector2(0.8, 0.0)
 	if held.visible and (clip != &"pickup" or t >= 0.98):
@@ -72,6 +106,28 @@ func _physics_process(delta: float) -> void:
 
 func watch_fruit(point: Vector2) -> void:
 	_focus = point
+
+func suck_in(sprite: Sprite2D, index: int) -> void:
+	# Collection has committed. Fly a visual copy so the pickup can't be
+	# collected twice or saved halfway down the hose.
+	var fruit := Sprite2D.new()
+	fruit.texture = sprite.texture
+	fruit.modulate = sprite.modulate
+	add_child(fruit)
+	fruit.global_transform = sprite.global_transform
+	sprite.hide()
+	if index == 0:
+		_steam_burst.restart()
+	var start := fruit.global_position
+	var initial := fruit.scale
+	var pull := fruit.create_tween().set_speed_scale(player.get_playing_speed())
+	pull.tween_interval(index * 0.06)
+	pull.tween_method(func(t: float):
+		fruit.global_position = start.lerp(vacuum.to_global(vacuum.mouth), t) + Vector2.UP * sin(PI*t) * (26 + 9*index)
+		fruit.rotation = t * PI * 1.7
+		fruit.scale = initial * (1.0 - smoothstep(0.45, 1.0, t))
+	, 0.0, 1.0, 0.39)
+	pull.tween_callback(fruit.queue_free)
 
 # The gameplay pickup is complete. Keep its appearance inside the articulated
 # claw until the end of the lift, without keeping a second collectible alive.
@@ -117,12 +173,17 @@ func idle(delta: float) -> void:
 		_idle_delay = randf_range(3.0, 6.0)
 		_steam_burst.restart()
 
-func walk(rate: float) -> void:
+func walk(distance: float, delta: float) -> void:
+	if tracks.visible:
+		tracks.roll(distance)
+		idle(0.0)
+		return
+	var rate := distance / (GAIT_SPEED * delta)
 	if player.current_animation != &"walk" or not is_equal_approx(player.get_playing_speed(), rate):
 		player.play(&"walk", 0.09, rate, rate < 0.0)
 
-func pick_up() -> void:
-	player.play(&"pickup", 0.09)
+func pick_up(rate: float) -> void:
+	player.play(&"pickup", 0.09, rate)
 
 func miss() -> void:
 	_blink_in = 0.08

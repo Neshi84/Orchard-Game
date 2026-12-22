@@ -209,7 +209,9 @@ func _spawn_helper(model: String) -> void:
 
 func _claimed_by_other(fruit: Node2D, robot: Node2D) -> bool:
 	for other in _helpers:
-		if other != robot and other._target == fruit:
+		if other == robot or not is_instance_valid(other._target):
+			continue
+		if other.reserves(fruit):
 			return true
 	return false
 
@@ -252,7 +254,7 @@ func _setup_world_navigation() -> void:
 	$UI.add_child(crew_panel)
 	crew_panel.setup(crew, controls)
 	$UI.add_child(bench)
-	bench.setup(workshop, controls)
+	bench.setup(workshop, controls, crew)
 	bench.closed.connect(_after_bench)
 	bench.claim_requested.connect(_ship_special)
 	var fertilizer := preload("res://scripts/Fertilizer.gd").new()
@@ -617,6 +619,7 @@ func _update_special() -> void:
 			special_scroll.action.text = "Claim part"
 
 func _after_bench() -> void:
+	crew.refresh()
 	_update_special()
 
 func _can_ship_order() -> bool:

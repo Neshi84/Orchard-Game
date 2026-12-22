@@ -31,8 +31,11 @@ var _choose_buttons := {}
 var _claim_on_choice := false
 var _track: Button
 var _reward_note: Label
+var customizer := preload("res://scripts/assembly/RobotCustomizer.gd").new()
+var _custom_panel: Panel
+var _custom_tab: Button
 
-func setup(progress: Progress, controls: VBoxContainer) -> void:
+func setup(progress: Progress, controls: VBoxContainer, crew) -> void:
 	name = "AssemblyBench"
 	state = progress
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -48,6 +51,9 @@ func setup(progress: Progress, controls: VBoxContainer) -> void:
 	launcher.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	launcher.focus_mode = Control.FOCUS_NONE
 	_make_bench()
+	_custom_panel = _panel(_workshop.size)
+	_custom_panel.add_child(customizer)
+	customizer.setup(self, crew)
 	_make_reward()
 	state.inventory.changed.connect(_refresh)
 	_refresh()
@@ -88,7 +94,10 @@ func _button(parent: Control, caption: String, callback: Callable, pos: Vector2,
 
 func _make_bench() -> void:
 	_workshop = _panel(Vector2(1360,870))
-	_label(_workshop, "Robot assembly", Vector2(90,77), 636, 37)
+	var tab := _button(_workshop, "Assembly", func(): pass, Vector2(90,76), Vector2(310,50))
+	tab.disabled = true
+	tab.modulate = Color("#ffda83")
+	_custom_tab = _button(_workshop, "Customize", customize, Vector2(412,76), Vector2(314,50))
 	_label(_workshop, "Parts inventory", Vector2(792,77), 480, 37)
 	var x := 90
 	for model in Catalog.MODELS:
@@ -146,7 +155,8 @@ func _make_restoration() -> void:
 		x += 470
 	_label(_restoration, "Your first frame comes with four parts fitted. Earn the rest from special orders.",
 		Vector2(60,698), width - 120, 19)
-	_button(_restoration, "Decide later", dismiss, Vector2((width - 210) / 2,742), Vector2(210,48))
+	_button(_restoration, "Customize crew", customize, Vector2(width / 2 - 244,742), Vector2(232,48))
+	_button(_restoration, "Decide later", dismiss, Vector2(width / 2 + 12,742), Vector2(232,48))
 
 func _start_project(model: String) -> void:
 	if not state.can_restore_frame() or not state.select_blueprint(model):
@@ -203,10 +213,26 @@ func open(claim_on_choice := false) -> void:
 	if get_tree().paused:
 		return
 	get_tree().paused = true
+	_claim_on_choice = claim_on_choice
+	show_assembly()
+
+func customize(robot: Node2D = null) -> void:
+	if _busy:
+		return
+	get_tree().paused = true
+	if _restoration:
+		_restoration.hide()
+	_workshop.hide()
+	_reward.hide()
+	_custom_panel.show()
+	show()
+	customizer.select_robot(robot if robot else customizer.crew.game._helpers[0])
+
+func show_assembly() -> void:
+	_custom_panel.hide()
 	if state.can_restore_frame():
 		if not _restoration:
 			_make_restoration()
-		_claim_on_choice = claim_on_choice
 		_restoration.show()
 		show()
 		return
@@ -271,7 +297,7 @@ func _assemble() -> void:
 	if _busy or not state.assembly.ready_to_build(_model):
 		return
 	_busy = true
-	for button in tabs.values() + [assemble_button, _done, _track]:
+	for button in tabs.values() + [assemble_button, _done, _track, _custom_tab]:
 		button.disabled = true
 	for slot in cells + blueprint.sockets.values():
 		slot.locked = true
@@ -284,7 +310,7 @@ func _assemble() -> void:
 	_instruction.text = "%s has joined the orchard!" % Catalog.MODELS[_model].name
 	await get_tree().create_timer(1.3).timeout
 	_busy = false
-	for button in tabs.values() + [_done]:
+	for button in tabs.values() + [_done, _custom_tab]:
 		button.disabled = false
 	for slot in cells:
 		slot.locked = false
@@ -300,6 +326,8 @@ func dismiss() -> void:
 	if _busy:
 		return
 	hide()
+	_custom_panel.hide()
+	customizer.nickname.release_focus()
 	_claim_on_choice = false
 	if _restoration:
 		_restoration.hide()

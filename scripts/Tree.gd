@@ -157,6 +157,18 @@ func restore(data: Dictionary) -> void:
 func get_fallen_fruits() -> Array:
 	return active_fruits.filter(func(fruit): return fruit.is_on_ground())
 
+func rattle(rate: float) -> void:
+	# Rock the crown around its roots without displacing the fallen fruit.
+	var crown: Sprite2D = $Sprite2D
+	var roots := to_local(Vector2(global_position.x, GROUND_Y))
+	var base := crown.transform
+	var motion := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_speed_scale(rate)
+	motion.tween_method(func(t: float):
+		var angle := 0.065 * sin(8.0 * PI * t) * sin(PI * t)
+		crown.transform = Transform2D(angle, roots - roots.rotated(angle)) * base
+	, 0.0, 1.0, 0.68)
+	motion.tween_callback(func(): crown.transform = base)
+
 func _on_fruit_carried(fruit) -> void:
 	_release_spawn_point(fruit)
 	_on_fruit_gone(fruit)

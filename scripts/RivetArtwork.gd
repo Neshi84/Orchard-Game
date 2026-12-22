@@ -17,6 +17,15 @@ const CATCH := Vector2(-62, -61)
 const SHOULDER := Vector2(35, -80)
 const FRUIT_CENTER := Vector2(0, 5)
 const INK := Color("#371408")
+const GearArt = preload("res://scripts/assembly/GearArt.gd")
+const Gear = preload("res://scripts/assembly/RobotGear.gd")
+const ENAMEL = preload("res://assets/robot_enamel.gdshader")
+
+var tracks := GearArt.new("tracks")
+var engine := GearArt.new("twin")
+var clamp_head := GearArt.new("shaker")
+var shaker := false
+var rate := 1.0
 
 var claw := REST
 var grip := 0.0
@@ -39,8 +48,25 @@ var _basket := Vector2.ZERO
 
 func _ready() -> void:
 	foreground.draw.connect(_draw_foreground)
+	material = ShaderMaterial.new()
+	material.shader = ENAMEL
+	material.set_shader_parameter("rivet", true)
+	for module in [tracks, engine, clamp_head]:
+		module.hide()
+		add_child(module)
+		module.show_behind_parent = module != clamp_head
+	tracks.position = Vector2(0, -18)
+
+func configure(parts: Array, paint: Color) -> void:
+	tracks.visible = "tracks" in parts
+	engine.visible = "twin" in parts
+	rate = Gear.TWIN_SPEED if engine.visible else 1.0
+	material.set_shader_parameter("enamel", paint)
 
 func walk(distance: float) -> void:
+	if tracks.visible:
+		tracks.roll(distance)
+		return
 	_phase += distance * TAU / 88.0
 	_stride = 1.0
 
@@ -56,11 +82,41 @@ func _physics_process(delta: float) -> void:
 	_body = Vector2(2.2 * cos(_phase) * _stride, sin(_time * 3.8) * 1.1 - 4.0 * bob + pressure * 2.0)
 	_basket = _body + Vector2(-62 - 4 * sin(_phase) * _stride, -45 + 3.0 * bob)
 	steam.position = _body + Vector2(-56, -136)
+	engine.position = _body + Vector2(-50, -116)
+	clamp_head.visible = shaker
+	if shaker:
+		clamp_head.position = _wrist()
+		clamp_head.rotation = (claw - _wrist()).angle()
+		clamp_head.grip = grip
+		clamp_head.queue_redraw()
 	queue_redraw()
 	foreground.queue_redraw()
 
 func _motion() -> Tween:
-	return create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE)
+	return create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE).set_speed_scale(rate)
+
+func clamp_trunk(point: Vector2) -> void:
+	_gaze = to_local(point)
+	var motion := _motion()
+	motion.tween_property(self, "pressure", 1.0, 0.2)
+	motion.parallel().tween_property(self, "claw", _gaze, 0.32)
+	motion.tween_property(self, "grip", 1.0, 0.15)
+	motion.tween_callback(steam.restart)
+	await motion.finished
+
+func shake_trunk(loosen: Callable) -> void:
+	var motion := _motion()
+	var start := claw
+	motion.tween_method(func(t: float):
+		claw.x = start.x - 5.0 * sin(t * TAU * 4) * sin(t * PI)
+		pressure = 1.0 + 0.4 * sin(t * TAU * 4)
+	, 0.0, 1.0, 0.68).set_trans(Tween.TRANS_LINEAR)
+	motion.parallel().tween_callback(loosen).set_delay(0.16)
+	motion.tween_property(self, "grip", 0.0, 0.15)
+	motion.tween_property(self, "claw", REST, 0.29)
+	motion.parallel().tween_property(self, "pressure", 0.0, 0.29)
+	await motion.finished
+	_gaze = REST
 
 func reach_for(point: Vector2) -> void:
 	var goal := to_local(point) + FRUIT_CENTER
@@ -135,11 +191,13 @@ func _part(region: Rect2, center: Vector2, size: Vector2, angle := 0.0) -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.135))
 	draw_circle(Vector2.ZERO, 58.0, Color(0.18, 0.08, 0.0, 0.32), true, -1, true)
-	for side in [1.0, -1.0]:
-		var lift := maxf(-sin(_phase) * side, 0.0) * _stride
-		var foot := Vector2(side * (22 + 14 * cos(_phase) * _stride + 4 * pressure), -18 - 11 * lift)
-		_part(BOOT, foot, Vector2(44, 37), -0.32 * lift * cos(_phase))
-	_part(STACK, _body + Vector2(-51, -111), Vector2(30, 52), -0.18)
+	if not tracks.visible:
+		for side in [1.0, -1.0]:
+			var lift := maxf(-sin(_phase) * side, 0.0) * _stride
+			var foot := Vector2(side * (22 + 14 * cos(_phase) * _stride + 4 * pressure), -18 - 11 * lift)
+			_part(BOOT, foot, Vector2(44, 37), -0.32 * lift * cos(_phase))
+	if not engine.visible:
+		_part(STACK, _body + Vector2(-51, -111), Vector2(30, 52), -0.18)
 	_draw_arm()
 	_part(BOILER, _body + Vector2(0, -64), Vector2(98, 86))
 	_draw_gauge()
@@ -198,6 +256,8 @@ func _draw_foreground() -> void:
 	# Real fruit travels between the moving parts and these front edges.
 	foreground.draw_texture_rect_region(PARTS, Rect2(_basket + Vector2(-27, -5), Vector2(54, 27)),
 		Rect2(772, 620, 351, 175))
+	if shaker:
+		return
 	var pivot := _wrist()
 	var angle := (claw - pivot).angle()
 	if leaf:

@@ -105,6 +105,10 @@ func try_pick() -> bool:
 	picked.emit()
 	return true
 
+func shake_loose() -> void:
+	if state == State.RIPE:
+		_fall()
+
 func _fall() -> void:
 	state = State.FALLING
 	collision.disabled = false

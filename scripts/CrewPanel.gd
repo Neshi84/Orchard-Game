@@ -70,6 +70,7 @@ func setup(assignments: Crew, controls: VBoxContainer) -> void:
 	_title("Picking a fruit pins this helper. The team switch keeps pins and work areas.", 18)
 	var actions := _row()
 	_button(actions, "Find robot", _locate, 184)
+	_button(actions, "Customize", _customize, 184)
 	_button(actions, "Done", dismiss, 184)
 
 func _row() -> HBoxContainer:
@@ -126,8 +127,9 @@ func _all(enabled: bool) -> void:
 
 func _refresh() -> void:
 	var job := crew.job(selected)
-	_name.text = selected.get_meta("crew_id")
-	_face.part = _name.text.get_slice(" ", 0).to_lower() + "/head"
+	_name.text = crew.gear.display_name(selected)
+	_name.tooltip_text = selected.get_meta("crew_id")
+	_face.part = selected.get_meta("model") + "/head"
 	_status.text = selected.get_node("TaskBadge/Status").text
 	_follow.set_pressed_no_signal(crew.following)
 	_highlight(_modes, job.mode)
@@ -143,6 +145,10 @@ func _highlight(buttons: Array[Button], index: int) -> void:
 				style.border_color = Color("#ffbd41")
 				style.set_border_width_all(3)
 			button.add_theme_stylebox_override(variant, style)
+
+func _customize() -> void:
+	hide()
+	crew.game.bench.customize(selected)
 
 func _locate() -> void:
 	dismiss()
