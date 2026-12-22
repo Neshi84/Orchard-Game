@@ -19,6 +19,4 @@
   <path fill="url(#roll)" stroke="#976038" stroke-width="2" d="M19 6q124 6 257 0c12-1 19 6 17 16-1 9-5 14-17 13q-128-5-257 0C8 36 4 30 5 22 5 12 10 6 19 6Z"/>
   <path fill="url(#roll)" stroke="#976038" stroke-width="2" d="M20 269q127 5 256 0c11 0 17 5 17 13s-6 13-17 13q-127-6-256 0c-10 0-16-5-16-13s6-13 16-13Z"/>
   <path fill="none" stroke="#8c552d" stroke-width="1.5" d="M277 7c-12 4-11 21 0 26 8 3 12-13 5-15-4-1-6 5-2 7M20 270c11 4 10 19 0 24-7 3-12-10-5-13 4-1 6 4 3 6"/>
-  <path fill="none" stroke="#a57242" stroke-width="1.5" d="M51 86h90m18 0h90"/>
-  <path fill="#a57242" d="m150 82 4 4-4 4-4-4Z"/>
 </svg>

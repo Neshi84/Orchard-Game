@@ -7,11 +7,14 @@ const STANDARD := {
 	"left_foot": Vector2(215, 391), "right_foot": Vector2(421, 391),
 	"engine": Vector2(111, 84)
 }
+const FRAME := ["body", "engine", "left_foot", "right_foot"]
 const MODELS := {
 	"kettle": {"name": "Kettle", "scene": preload("res://scenes/RobotHelper.tscn"),
-		"role": "ground", "recipe": STANDARD, "accent": Color("#ffb652")},
+		"role": "ground", "job": "Gathers fallen fruit", "frame": FRAME,
+		"recipe": STANDARD, "accent": Color("#ffb652")},
 	"rivet": {"name": "Rivet", "scene": preload("res://scenes/Rivet.tscn"),
-		"role": "tree", "recipe": STANDARD, "accent": Color("#ff7762")}
+		"role": "tree", "job": "Picks ripe fruit from trees", "frame": FRAME,
+		"recipe": STANDARD, "accent": Color("#ff7762")}
 }
 
 static func parts(model: String) -> Array[String]:
@@ -24,6 +27,13 @@ static func all_parts() -> Array[String]:
 	var result: Array[String] = []
 	for model in MODELS:
 		result.append_array(parts(model))
+	return result
+
+static func frame(model: String) -> Array[String]:
+	var result: Array[String] = []
+	for slot in MODELS[model].get("frame", []):
+		if MODELS[model].recipe.has(slot):
+			result.append(model + "/" + slot)
 	return result
 
 static func part_name(id: String) -> String:

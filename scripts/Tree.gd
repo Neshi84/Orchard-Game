@@ -19,6 +19,7 @@ var sapling_kind: StringName
 var sunburst := false
 var fertilizer_left := 0.0
 var _until_fruit := 0.0
+var _growth: Tween
 
 @export var fruit_scene: PackedScene
 @export var max_fruits: int = 5
@@ -64,6 +65,7 @@ func _grow_sapling() -> void:
 	add_child(tag)
 	tag.set_fruit(sapling_kind)
 	var growth := create_tween().set_trans(Tween.TRANS_SINE)
+	_growth = growth
 	growth.tween_property(shoot, "scale", Vector2.ONE * 0.36, GROW_SECONDS * 0.55)
 	growth.tween_callback(crown.show)
 	growth.tween_callback(tag.queue_free)
@@ -75,6 +77,7 @@ func _grow_sapling() -> void:
 		shoot.modulate.a = 1.0 - crown.modulate.a
 	, 0.0, 1.0, GROW_SECONDS * 0.45)
 	await growth.finished
+	_growth = null
 	shoot.queue_free()
 	sapling_kind = &""
 	queue_redraw()
@@ -113,8 +116,9 @@ func _try_spawn_fruit() -> void:
 func drop_fruit(world_position: Vector2) -> void:
 	_spawn_fruit_at(world_position)
 
-func _spawn_fruit_at(world_position: Vector2, point: Node2D = null) -> void:
+func _spawn_fruit_at(world_position: Vector2, point: Node2D = null, saved := {}) -> void:
 	var fruit = fruit_scene.instantiate()
+	fruit.resume_state = saved
 	fruit.accept_collection = accept_fruit
 	fruit.drop_handler = drop_fruit
 	fruit.position = to_local(world_position)
@@ -129,6 +133,26 @@ func _spawn_fruit_at(world_position: Vector2, point: Node2D = null) -> void:
 	fruit.carried.connect(_on_fruit_carried.bind(fruit))
 	fruit.collected.connect(_on_fruit_collected)
 	add_child(fruit)
+
+func snapshot() -> Dictionary:
+	var fruits := []
+	for fruit in active_fruits:
+		fruits.append(fruit.snapshot())
+	return {"x": position.x, "kind": get_meta("variety"), "young": sapling_kind,
+		"rare": sunburst, "growth": _growth.get_total_elapsed_time() if _growth else 0.0,
+		"boost": fertilizer_left, "next": _until_fruit, "fruit": fruits}
+
+func restore(data: Dictionary) -> void:
+	fertilizer_left = data.boost
+	_until_fruit = data.next
+	if _growth:
+		_growth.custom_step(minf(data.growth, GROW_SECONDS - 0.001))
+	for entry in data.fruit:
+		var point: Node2D
+		if entry.point >= 0:
+			point = spawn_points[entry.point]
+			point.set_meta("occupied", true)
+		_spawn_fruit_at(entry.at, point, entry)
 
 func get_fallen_fruits() -> Array:
 	return active_fruits.filter(func(fruit): return fruit.is_on_ground())

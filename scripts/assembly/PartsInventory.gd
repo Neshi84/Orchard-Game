@@ -16,6 +16,17 @@ func _init() -> void:
 func owns(id: String) -> bool:
 	return not id.is_empty() and (mounted.has(id) or id in cells)
 
+## Fit the reclaimed frame in a single save. Reuse any matching pieces
+## already collected before restoration was introduced.
+func fit_frame(model: String) -> void:
+	for id in Catalog.frame(model):
+		var index := cells.find(id)
+		if index >= 0:
+			cells[index] = ""
+		mounted[id] = true
+		fresh.erase(id)
+	changed.emit()
+
 func receive(id: String) -> bool:
 	var index := cells.find("")
 	if index < 0 or id not in Catalog.all_parts() or owns(id):

@@ -27,6 +27,16 @@ func _landed(full: bool) -> void:
 		return
 	_guaranteed = false
 	waiting += 1
+	_show_bag()
+	bag_ready.emit()
+
+func restore_bags(count: int, guaranteed: bool) -> void:
+	waiting = count
+	_guaranteed = guaranteed
+	if waiting:
+		_show_bag()
+
+func _show_bag() -> void:
 	bag.tooltip_text = "Collect fertilizer × %d" % waiting
 	$Bag/Count.text = "×%d" % waiting if waiting > 1 else ""
 	if not bag.visible:
@@ -34,7 +44,6 @@ func _landed(full: bool) -> void:
 		_bob = create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_bob.tween_property(bag, "position:y", -116.0, 0.8)
 		_bob.tween_property(bag, "position:y", -106.0, 0.8)
-	bag_ready.emit()
 
 func _collect() -> void:
 	if not waiting:

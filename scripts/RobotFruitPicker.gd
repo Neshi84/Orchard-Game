@@ -1,6 +1,7 @@
 extends PopupPanel
 
 signal fruit_selected(kind: StringName)
+var manage: Callable
 
 const FruitLabel := preload("res://scripts/FruitLabel.gd")
 
@@ -23,7 +24,10 @@ func _ready() -> void:
 
 func open_on_click(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		popup_centered()
+		if manage.is_valid():
+			manage.call()
+		else:
+			popup_centered()
 
 func _select(choice: CheckButton) -> void:
 	fruit_selected.emit(choice.name if choice.button_pressed else &"")

@@ -3,6 +3,7 @@ extends Node2D
 ## The den holds finds until they are searched. Dropped finds are picked up
 ## separately and never enter the stash a second time.
 signal reward(kind: String)
+signal changed
 
 const COIN = preload("res://assets/gold_coin.svg")
 const TAIL = preload("res://assets/fox.png")
@@ -81,6 +82,7 @@ func deposit(item: String) -> void:
 	if not item.is_empty():
 		stash.append(item)
 		_refresh()
+		changed.emit()
 
 func search() -> void:
 	if stash.is_empty():
@@ -90,6 +92,7 @@ func search() -> void:
 		received.append(_grant(stash.pop_front()))
 	_refresh()
 	_notify(received)
+	changed.emit()
 
 func _grant(item: String) -> String:
 	if item == "lantern" and lanterns == LANTERNS.size():
@@ -121,6 +124,7 @@ func _notify(items: PackedStringArray) -> void:
 func drop_find(item: String, from: Vector2) -> void:
 	var pickup := TextureButton.new()
 	pickup.name = "DroppedTreasure"
+	pickup.set_meta("find", item)
 	pickup.texture_normal = COIN
 	pickup.ignore_texture_size = true
 	pickup.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
@@ -135,7 +139,9 @@ func drop_find(item: String, from: Vector2) -> void:
 	pickup.pressed.connect(func():
 		pickup.queue_free()
 		_notify(PackedStringArray([_grant(item)]))
+		changed.emit()
 	, CONNECT_ONE_SHOT)
+	changed.emit()
 
 func _process(delta: float) -> void:
 	_time += delta

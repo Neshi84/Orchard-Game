@@ -25,6 +25,8 @@ func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> voi
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		input_pickable = false
+		if has_meta("stolen_kind"):
+			set_meta("redeemed", true)
 		var tween := create_tween()
 		if is_instance_valid(crate):
 			var slot := crate.reserve_slot(self)

@@ -1,6 +1,7 @@
 extends ColorRect
 
 signal closed
+signal claim_requested
 
 const Catalog = preload("res://scripts/assembly/RobotCatalog.gd")
 const Progress = preload("res://scripts/assembly/WorkshopProgress.gd")
@@ -25,6 +26,11 @@ var _built: Label
 var _done: Button
 var _busy := false
 var _model := "kettle"
+var _restoration: Panel
+var _choose_buttons := {}
+var _claim_on_choice := false
+var _track: Button
+var _reward_note: Label
 
 func setup(progress: Progress, controls: VBoxContainer) -> void:
 	name = "AssemblyBench"
@@ -108,7 +114,62 @@ func _make_bench() -> void:
 	_progress = _label(_workshop, "", Vector2(90,711), 260, 22)
 	assemble_button = _button(_workshop, "Assemble robot", _assemble, Vector2(370,710), Vector2(356,56))
 	_instruction = _label(_workshop, "", Vector2(92,773), 1176, 19)
-	_done = _button(_workshop, "Done", dismiss, Vector2(936,710), Vector2(196,56))
+	_track = _button(_workshop, "", _track_model, Vector2(794,710), Vector2(294,56))
+	_done = _button(_workshop, "Done", dismiss, Vector2(1104,710), Vector2(168,56))
+
+func _make_restoration() -> void:
+	var width := 160.0 + 470.0 * Catalog.MODELS.size()
+	_restoration = _panel(Vector2(width, 864))
+	_label(_restoration, "Your first restoration", Vector2(60,77), width - 120, 38)
+	_label(_restoration, "Professor Cog found a spare frame. Which helper will you restore?", Vector2(60,131), width - 120, 21)
+	var x := 110.0
+	for model in Catalog.MODELS:
+		var info: Dictionary = Catalog.MODELS[model]
+		var preview := Blueprint.new()
+		_restoration.add_child(preview)
+		preview.position = Vector2(x,185)
+		preview.scale = Vector2.ONE * (410.0 / preview.size.x)
+		preview.show_robot(model)
+		var nameplate := _label(_restoration, info.name, Vector2(x,199), 410, 27)
+		nameplate.add_theme_color_override("font_color", Color("#ffda87"))
+		_label(_restoration, info.job, Vector2(x,506), 410, 21)
+		var frame := Catalog.frame(model)
+		var start := x + (410 - frame.size() * 66) / 2.0
+		for i in frame.size():
+			var icon := Art.new()
+			icon.part = frame[i]
+			icon.size = Vector2(54,54)
+			icon.position = Vector2(start + i * 66 + 6,549)
+			_restoration.add_child(icon)
+		_choose_buttons[model] = _button(_restoration, "Restore " + info.name,
+			_start_project.bind(model), Vector2(x+40,620), Vector2(330,55))
+		x += 470
+	_label(_restoration, "Your first frame comes with four parts fitted. Earn the rest from special orders.",
+		Vector2(60,698), width - 120, 19)
+	_button(_restoration, "Decide later", dismiss, Vector2((width - 210) / 2,742), Vector2(210,48))
+
+func _start_project(model: String) -> void:
+	if not state.can_restore_frame() or not state.select_blueprint(model):
+		return
+	_model = model
+	_restoration.hide()
+	_restoration.queue_free()
+	_restoration = null
+	_choose_buttons.clear()
+	if _claim_on_choice and state.special.finished() and state.missing(model) > 0:
+		_claim_on_choice = false
+		claim_requested.emit()
+	else:
+		_show_bench()
+		for id in Catalog.frame(model):
+			var socket: Control = blueprint.sockets[id]
+			socket.pivot_offset = socket.size / 2
+			var pop := socket.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			pop.tween_property(socket, "scale", Vector2.ONE, 0.42).from(Vector2.ONE * 0.45)
+
+func _track_model() -> void:
+	if not _busy and state.select_blueprint(_model):
+		_refresh()
 
 func _make_reward() -> void:
 	_reward = _panel(Vector2(680,520))
@@ -118,15 +179,18 @@ func _make_reward() -> void:
 	_reward_art.position = Vector2(253,124)
 	_reward_art.pivot_offset = _reward_art.size / 2
 	_reward_title = _label(_reward,"",Vector2(42,313),596,29)
-	_label(_reward,"Added to your parts inventory",Vector2(42,355),596,20)
+	_reward_note = _label(_reward,"",Vector2(42,355),596,20)
 	_button(_reward, "Open bench", _show_bench, Vector2(100,402),Vector2(226,52))
-	_button(_reward, "Next orders", dismiss, Vector2(354,402),Vector2(226,52))
+	_button(_reward, "Back to orchard", dismiss, Vector2(354,402),Vector2(226,52))
 
 func announce(id: String) -> void:
 	get_tree().paused = true
 	_model = id.get_slice("/",0)
 	_reward_art.part = id
 	_reward_title.text = Catalog.describe(id)
+	_reward_note.text = "%s collected  •  Added to storage" % state.collection_progress(_model)
+	if state.missing(_model) == 0:
+		_reward_note.text = "Set complete! Fit the parts at the bench."
 	_workshop.hide()
 	_reward.show()
 	show()
@@ -135,10 +199,19 @@ func announce(id: String) -> void:
 	pop.tween_property(_reward_art, "scale", Vector2.ONE, 0.45).from(Vector2.ONE * 0.1)
 	pop.tween_property(_reward_art, "rotation", 0.0, 0.54).from(-0.7)
 
-func open() -> void:
+func open(claim_on_choice := false) -> void:
 	if get_tree().paused:
 		return
 	get_tree().paused = true
+	if state.can_restore_frame():
+		if not _restoration:
+			_make_restoration()
+		_claim_on_choice = claim_on_choice
+		_restoration.show()
+		show()
+		return
+	if state.blueprint:
+		_model = state.blueprint
 	_show_bench()
 
 func _show_bench() -> void:
@@ -169,24 +242,36 @@ func _refresh() -> void:
 	var installed := state.assembly.installed(_model)
 	_progress.text = "%d / %d parts fitted" % [installed, Catalog.parts(_model).size()]
 	for model in tabs:
-		tabs[model].text = "%s   %d/%d" % [Catalog.MODELS[model].name, state.assembly.installed(model), Catalog.parts(model).size()]
+		tabs[model].text = "%s   %s owned" % [Catalog.MODELS[model].name, state.collection_progress(model)]
 	var stored := cells.size() - state.inventory.cells.count("")
-	_total.text = "1 part in storage" if stored == 1 else "%d parts in storage" % stored
-	_update_built_count()
+	var target: String = Catalog.MODELS[state.blueprint].name if state.blueprint else "All models"
+	_total.text = "Special orders   •   " + target
+	_update_built_count(stored)
+	var tracking := state.blueprint == _model
+	_track.text = ("Tracking " if tracking else "Track ") + Catalog.MODELS[_model].name
+	_track.disabled = tracking
+	_track.tooltip_text = "Special orders give a random missing part for the tracked blueprint."
+	_track.modulate = Color("#ffda83") if tracking else Color.WHITE
 	assemble_button.disabled = not state.assembly.ready_to_build(_model)
 	assemble_button.modulate.a = 0.65 if assemble_button.disabled else 1.0
 	_instruction.text = "Drag parts onto matching slots or double-click to fit and remove them."
-	if state.special.finished() and Progress.Rewards.eligible(state.inventory).is_empty():
-		_instruction.text = "Assemble a robot to make room for your special order reward."
+	if not tracking:
+		_instruction.text = "Track this blueprint to earn its missing parts. You keep every piece when switching."
+	elif state.missing(_model) == 0:
+		_instruction.text = "Set complete! Fit the remaining parts and assemble, or track another blueprint."
+	elif state.restored_frame == _model and state.assembly.built.get(_model, 0) == 0:
+		var remaining := state.missing(_model)
+		var items := "part" if remaining == 1 else "parts"
+		_instruction.text = "%d more %s to restore %s. Each special order earns one. Double-click a part to fit it." % [remaining, items, target]
 
-func _update_built_count() -> void:
-	_built.text = "%s robots built   %d" % [Catalog.MODELS[_model].name, state.assembly.built.get(_model,0)]
+func _update_built_count(stored: int) -> void:
+	_built.text = "%d stored   •   %s built   %d" % [stored, Catalog.MODELS[_model].name, state.assembly.built.get(_model,0)]
 
 func _assemble() -> void:
 	if _busy or not state.assembly.ready_to_build(_model):
 		return
 	_busy = true
-	for button in tabs.values() + [assemble_button, _done]:
+	for button in tabs.values() + [assemble_button, _done, _track]:
 		button.disabled = true
 	for slot in cells + blueprint.sockets.values():
 		slot.locked = true
@@ -194,7 +279,7 @@ func _assemble() -> void:
 	_progress.text = "Assembling…"
 	_instruction.text = "Fitting the parts and starting the steam engine…"
 	await blueprint.power_up()
-	_update_built_count()
+	_update_built_count(cells.size() - state.inventory.cells.count(""))
 	_progress.text = "Complete!"
 	_instruction.text = "%s has joined the orchard!" % Catalog.MODELS[_model].name
 	await get_tree().create_timer(1.3).timeout
@@ -215,6 +300,9 @@ func dismiss() -> void:
 	if _busy:
 		return
 	hide()
+	_claim_on_choice = false
+	if _restoration:
+		_restoration.hide()
 	_workshop.hide()
 	_reward.hide()
 	get_tree().paused = false

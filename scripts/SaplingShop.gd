@@ -25,6 +25,7 @@ func setup(world: Node2D, controls: VBoxContainer, world_camera: Camera2D) -> vo
 	game = world
 	camera = world_camera
 	name = "SaplingShop"
+	process_mode = PROCESS_MODE_ALWAYS
 	theme = SHOP_THEME
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hide()
@@ -119,6 +120,9 @@ func _button(caption: String, action: Callable) -> Button:
 	return button
 
 func open() -> void:
+	if get_tree().paused or visible:
+		return
+	get_tree().paused = true
 	rare_choice.visible = game.rare_saplings > 0
 	rare_choice.text = "Sunburst apple  ×%d   •   Free to plant" % game.rare_saplings
 	balance.text = "%d gold each     •     You have %d gold" % [game.sapling_cost, game.gold]
@@ -133,6 +137,8 @@ func open() -> void:
 	show()
 
 func _choose(kind: StringName, rare := false) -> void:
+	# Keep harvest timers frozen while the player surveys planting sites.
+	camera.process_mode = PROCESS_MODE_ALWAYS
 	sunburst = rare
 	selected = kind
 	previous_x = camera.position.x
@@ -196,6 +202,8 @@ func cancel() -> void:
 	_finish()
 
 func _finish() -> void:
+	camera.process_mode = PROCESS_MODE_INHERIT
+	get_tree().paused = false
 	selected = &""
 	preview.hide()
 	hide()

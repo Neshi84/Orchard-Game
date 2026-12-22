@@ -11,16 +11,21 @@ var regular_count := 0
 var threshold := randi_range(MIN_REGULAR, MAX_REGULAR)
 var pending: Order
 var accepted := false
+var queued := 0
 var collected: Dictionary[StringName, int] = {}
 
 func regular_shipped() -> void:
-	if pending:
-		return
 	regular_count += 1
 	if regular_count < threshold:
 		return
 	regular_count = 0
 	threshold = randi_range(MIN_REGULAR, MAX_REGULAR)
+	if pending:
+		queued += 1
+		return
+	_generate()
+
+func _generate() -> void:
 	var needs: Dictionary[StringName, int] = {}
 	for kind in FRUITS:
 		needs[kind] = PER_KIND
@@ -49,12 +54,17 @@ func clear() -> void:
 	accepted = false
 	pending = null
 	collected.clear()
+	if queued > 0:
+		queued -= 1
+		_generate()
+		accepted = true
 
 func snapshot() -> Dictionary:
 	return {"count": regular_count, "threshold": threshold, "accepted": accepted,
-		"needs": pending.needs.duplicate() if pending else {}, "collected": collected.duplicate()}
+		"queued": queued, "needs": pending.needs.duplicate() if pending else {}, "collected": collected.duplicate()}
 
 func restore(data: Dictionary) -> void:
+	queued = 0
 	clear()
 	threshold = clampi(data.get("threshold", threshold), MIN_REGULAR, MAX_REGULAR)
 	regular_count = clampi(data.get("count", 0), 0, threshold - 1)
@@ -68,6 +78,7 @@ func restore(data: Dictionary) -> void:
 	if total < MIN_FRUIT or total > MAX_FRUIT:
 		return
 	_create(needs)
+	queued = maxi(0, data.get("queued", 0))
 	accepted = data.get("accepted", false)
 	for kind in FRUITS:
 		collected[kind] = clampi(data.get("collected", {}).get(kind, 0), 0, needs[kind])

@@ -26,6 +26,7 @@ var _batch_fruit_kind: StringName
 var _shake_tween: Tween
 var _pulse_tween: Tween
 var _lid_tween: Tween
+var _timer: SceneTreeTimer
 
 @onready var visual: Node2D = $Visual
 @onready var lid: Node2D = $Visual/Lid
@@ -77,14 +78,33 @@ func _update_label() -> void:
 	if label:
 		label.text = "%d / %d" % [current_amount, capacity]
 
-func _start_fermenting() -> void:
+func snapshot() -> Dictionary:
+	return {"amount": current_amount, "kind": _batch_fruit_kind, "state": state,
+		"left": _timer.time_left if _timer else 0.0}
+
+func restore(data: Dictionary) -> void:
+	current_amount = data.amount
+	_batch_fruit_kind = data.kind
+	_update_label()
+	if current_amount > 0:
+		fruit_icon.set_fruit(_batch_fruit_kind)
+	if data.state == State.FERMENTING:
+		_start_fermenting(data.left)
+	elif data.state == State.READY:
+		state = State.READY
+		visual.modulate = Color(1.0, 0.85, 0.4)
+		ready_to_empty.emit()
+
+func _start_fermenting(remaining := -1.0) -> void:
 	state = State.FERMENTING
 	became_full.emit()
 	_pulse_tween = create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 	_pulse_tween.tween_property(visual, "scale", _visual_rest_scale * pulse_scale, pulse_speed)
 	_pulse_tween.tween_property(visual, "scale", _visual_rest_scale, pulse_speed)
 	_rock_lid()
-	await get_tree().create_timer(ferment_time).timeout
+	_timer = get_tree().create_timer(ferment_time if remaining < 0 else remaining, false)
+	await _timer.timeout
+	_timer = null
 	if state == State.FERMENTING:
 		_finish_fermenting()
 

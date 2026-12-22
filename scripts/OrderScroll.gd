@@ -7,7 +7,7 @@ const COIN = preload("res://assets/gold_coin.svg")
 const FRUIT = preload("res://scripts/FruitLabel.gd").FRUIT_TEXTURES
 const INK := Color("#411e0c")
 const GREEN := Color("#31652c")
-const OPEN_HEIGHT := 340.0
+const OPEN_HEIGHT := 411.0
 const CLOSED_HEIGHT := 75.0
 
 # Offers use one to three stars. Zero denotes the active, rollable order.
@@ -15,6 +15,11 @@ var stars := 0
 var order: Order
 var action := Button.new()
 var rolled := false
+var follow: CheckButton
+var _portrait: TextureRect
+var _name: Label
+var _quote: Label
+var _work: Label
 var _roll: Tween
 var _paper := Control.new()
 var _title := Label.new()
@@ -36,7 +41,7 @@ func _ready() -> void:
 		texture = PAPER
 		patch_margin_left = 38
 		patch_margin_right = 38
-		custom_minimum_size = Vector2(370, 500)
+		custom_minimum_size = Vector2(404, 648)
 		size = custom_minimum_size
 	else:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -49,26 +54,45 @@ func _ready() -> void:
 	_paper.clip_contents = true
 	add_child(_paper)
 	_paper.size = size - Vector2(0, patch_margin_bottom)
-	_label(_paper, _title, 76 if offer else 45, 42, 32 if offer else 24)
+	_portrait = _icon(_paper, COIN, 108 if offer else 48)
+	_portrait.size = _portrait.custom_minimum_size
+	_portrait.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_portrait.position = Vector2(148, 78) if offer else Vector2(34, 43)
+	_label(_paper, _title, 216 if offer else 47, 36, 25 if offer else 20)
+	if not offer:
+		follow = CheckButton.new()
+		_work = Label.new()
+		_title.position.x = 82
+		_title.size.x = 170
+		_label(_paper, _work, 249, 24, 15)
+		_paper.add_child(follow)
+		follow.position = Vector2(46, 277)
+		follow.size = Vector2(208, 42)
+		follow.add_theme_font_size_override("font_size", 17)
+		follow.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	if offer:
 		_summary = Label.new()
+		_name = Label.new()
+		_quote = Label.new()
 		_detail = Label.new()
-		_label(_paper, _summary, 131, 34, 21)
-		_label(_paper, _detail, 357, 32, 19)
+		_label(_paper, _name, 179, 38, 28)
+		_label(_paper, _quote, 251, 30, 18)
+		_label(_paper, _summary, 285, 30, 19)
+		_label(_paper, _detail, 500, 32, 18)
 
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	_rows.add_theme_constant_override("separation", 5)
 	_paper.add_child(_rows)
-	_rows.position = Vector2(72, 171) if offer else Vector2(54, 98)
-	_rows.size = Vector2(226, 140) if offer else Vector2(192, 115)
+	_rows.position = Vector2(80, 316) if offer else Vector2(54, 97)
+	_rows.size = Vector2(244, 136) if offer else Vector2(192, 115)
 
 	var payout := HBoxContainer.new()
 	payout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	payout.alignment = BoxContainer.ALIGNMENT_CENTER
 	payout.add_theme_constant_override("separation", 8)
 	_paper.add_child(payout)
-	payout.position.y = 312 if offer else 216
+	payout.position.y = 453 if offer else 213
 	payout.size = Vector2(size.x, 44 if offer else 36)
 	_prize_icon = _icon(payout, COIN, 36 if offer else 26)
 	_label(payout, _price, 0, 0, 32 if offer else 24)
@@ -76,7 +100,7 @@ func _ready() -> void:
 
 	_paper.add_child(action)
 	action.size = Vector2(216, 52) if offer else Vector2(160, 41)
-	action.position = Vector2((size.x - action.size.x) / 2, 399 if offer else 257)
+	action.position = Vector2((size.x - action.size.x) / 2, 545 if offer else 323)
 	action.text = "Accept" if offer else "Ship order"
 	action.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var disabled := theme.get_stylebox("normal", "Button").duplicate() as StyleBoxFlat
@@ -110,13 +134,21 @@ func _icon(parent: Control, asset: Texture2D, width: int) -> TextureRect:
 func display(value: Order, stock: Dictionary[StringName, int]) -> void:
 	order = value
 	_title.text = order.title
+	_portrait.texture = Order.portrait(order.customer)
+	if stars:
+		_name.text = Order.PEOPLE[order.customer][0]
+		_quote.text = "“%s”" % Order.PEOPLE[order.customer][1]
+	else:
+		follow.text = "Collect fruit" if order.special else "Follow order"
+		follow.tooltip_text = "Share fruit with the workshop" if order.special else "Set unpinned helpers to follow this order"
+	action.tooltip_text = order.perk()
 	_price.text = "1 robot part" if order.special else "%d gold" % order.reward
 	_prize_icon.texture = preload("res://scripts/assembly/PartArt.gd").gear() if order.special else COIN
 	set_process(order.special)
 	queue_redraw()
 	if stars:
 		_summary.text = "%d fruit" % order.quantity if order.special else "%d bottles" % order.quantity
-		_detail.text = "Kettle or Rivet" if order.special else ("Base price" if order.bonus == 0 else "Includes %d bonus gold" % order.bonus)
+		_detail.text = order.perk()
 	_counts.clear()
 	for child in _rows.get_children():
 		_rows.remove_child(child)
@@ -152,9 +184,13 @@ func update_stock(stock: Dictionary[StringName, int]) -> void:
 		return
 	var packed := order.packed(stock)
 	action.disabled = packed < order.quantity
-	action.text = "Ship order"
-	_compact.text = "%s   %d/%d" % [order.title, packed, order.quantity] if action.disabled else "Ready to ship!"
+	action.text = "Claim part" if order.special else "Ship order"
+	var ready_text := "Part ready!" if order.special else "Ready to ship!"
+	_compact.text = "%s   %d/%d" % [order.title, packed, order.quantity] if action.disabled else ready_text
 	_compact.add_theme_color_override("font_color", INK if action.disabled else GREEN)
+
+func show_progress(text: String) -> void:
+	_work.text = text
 
 func _gui_input(event: InputEvent) -> void:
 	if stars == 0 and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -168,6 +204,7 @@ func _animate_roll(close: bool) -> void:
 	tooltip_text = "Unroll order" if rolled else "Roll up order"
 	_compact.hide()
 	action.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	follow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	action.focus_mode = Control.FOCUS_NONE
 	_roll = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_roll.tween_method(_set_height, size.y, CLOSED_HEIGHT if close else OPEN_HEIGHT, 0.32)
@@ -182,6 +219,7 @@ func _set_height(height: float) -> void:
 func _finish_roll() -> void:
 	_compact.visible = rolled
 	if not rolled:
+		follow.mouse_filter = Control.MOUSE_FILTER_STOP
 		action.mouse_filter = Control.MOUSE_FILTER_STOP
 		action.focus_mode = Control.FOCUS_ALL
 	queue_redraw()
@@ -209,6 +247,8 @@ func _draw() -> void:
 		Rect2(0, cut, sheet.x, patch_margin_bottom))
 	if order and order.special:
 		_gild()
+	if bottom > 98:
+		draw_line(Vector2(49, 93), Vector2(251, 93), Color("#b7824d"), 1.5, true)
 	var y := 20.0 if rolled else 66.0
 	var tip := 4.0 if rolled else -4.0
 	var x := size.x - 46.0

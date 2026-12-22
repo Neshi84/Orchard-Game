@@ -8,6 +8,7 @@ const Artwork = preload("res://scripts/PipArtwork.gd")
 var station: Station
 var _waiting: Array[Barrel] = []
 var _busy := false
+var cargo := {}
 
 @onready var bird: Artwork = $Bird
 @onready var perch: Node2D = $Perch
@@ -50,6 +51,8 @@ func _collect(barrel: Barrel) -> void:
 		sip.tween_property(barrel.liquid, "scale", Vector2(0.78, 0.12), 0.74)
 		await sip.finished
 	var amount := barrel.take_ready_batch()
+	if amount > 0:
+		cargo = {"amount": amount, "kind": kind}
 	await _reach(0.0)
 	if amount == 0:
 		# The player emptied the barrel during pickup.
@@ -61,12 +64,24 @@ func _collect(barrel: Barrel) -> void:
 	await _reach(1.0)
 	# A manual delivery can take the last slot mid-flight. Keep the cargo
 	# on Pip until it is accepted, without visiting another barrel.
-	while not station.start_distilling(amount, kind):
-		await get_tree().create_timer(0.2, false).timeout
+	await _deliver()
 	var unload := create_tween().set_trans(Tween.TRANS_SINE)
 	unload.tween_property(bird, "level", 0.0, 0.48)
 	await unload.finished
 	await _reach(0.0)
+
+func _deliver() -> void:
+	while not station.start_distilling(cargo.amount, cargo.kind):
+		await get_tree().create_timer(0.2, false).timeout
+	cargo = {}
+
+func restore_delivery(saved: Dictionary) -> void:
+	if saved.is_empty():
+		return
+	_busy = true
+	cargo = saved
+	await _deliver()
+	_busy = false
 
 func _reach(value: float) -> void:
 	var tween := create_tween().set_trans(Tween.TRANS_SINE)

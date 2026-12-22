@@ -22,7 +22,7 @@ func _ready() -> void:
 	_gear.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_gear)
 
-func select(which: String, state: Progress) -> void:
+func show_robot(which: String) -> void:
 	if portrait:
 		portrait.hide()
 		portrait.queue_free()
@@ -38,10 +38,13 @@ func select(which: String, state: Progress) -> void:
 	portrait.z_index = 0
 	portrait.position = Vector2(318,410)
 	portrait.scale = Vector2.ONE * 2.1
-	portrait.modulate = Color(0.48,0.87,1,0.22)
 	add_child(portrait)
 	if Catalog.MODELS[model].role == "ground":
 		portrait.artwork.idle(0)
+
+func select(which: String, state: Progress) -> void:
+	show_robot(which)
+	portrait.modulate = Color(0.48,0.87,1,0.22)
 	for id in Catalog.parts(model):
 		var slot := Slot.new()
 		slot.setup(state.inventory, -1, id)

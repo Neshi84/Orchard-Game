@@ -30,6 +30,15 @@ var spawn_point: Node2D  # set by Tree.gd right after instancing
 var accept_collection: Callable
 var drop_handler: Callable
 var dropped_from_cargo := false
+var resume_state: Dictionary
+var _stage_timer: SceneTreeTimer
+var _growth: Tween
+
+func snapshot() -> Dictionary:
+	return {"state": state, "at": global_position, "angle": rotation,
+		"point": spawn_point.get_index() if spawn_point else -1,
+		"left": _stage_timer.time_left if _stage_timer else 0.0,
+		"elapsed": _growth.get_total_elapsed_time() if _growth else 0.0}
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var collision: CollisionShape2D = $CollisionShape2D
@@ -37,6 +46,29 @@ var dropped_from_cargo := false
 func _ready() -> void:
 	input_event.connect(_on_input_event)
 	input_pickable = false
+	collision.disabled = true
+	if not resume_state.is_empty():
+		match resume_state.state:
+			State.GROWING:
+				scale = Vector2.ZERO
+				_grow(resume_state.elapsed)
+			State.RIPE:
+				state = State.RIPE
+				_wait_to_fall(resume_state.left)
+			State.FRESH_ON_GROUND, State.ROTTEN:
+				rotation = resume_state.angle
+				collision.disabled = false
+				input_pickable = true
+				if resume_state.state == State.ROTTEN:
+					_turn_rotten(resume_state.left)
+				else:
+					state = State.FRESH_ON_GROUND
+					_start_rot_timer(resume_state.left)
+			_:
+				# A detached fruit in midair or in a claw returns to the ground.
+				fall_duration = 0.28
+				_fall()
+		return
 	if dropped_from_cargo:
 		# Fruit still belongs to its tree, but cargo can land in front of the workshop.
 		z_as_relative = false
@@ -45,20 +77,24 @@ func _ready() -> void:
 		_fall()
 		return
 	scale = Vector2.ZERO
-	collision.disabled = true
 	_grow()
 
-func _grow() -> void:
+func _grow(elapsed := 0.0) -> void:
 	state = State.GROWING
 	var tween := create_tween()
+	_growth = tween
 	tween.tween_property(self, "scale", Vector2.ONE, grow_time).set_trans(Tween.TRANS_BACK)
+	if elapsed > 0:
+		tween.custom_step(minf(elapsed, grow_time - 0.001))
 	await tween.finished
+	_growth = null
 	state = State.RIPE
 	_wait_to_fall()
 
-func _wait_to_fall() -> void:
-	var wait_time := randf_range(ripe_wait_min, ripe_wait_max)
-	await get_tree().create_timer(wait_time, false).timeout
+func _wait_to_fall(left := -1.0) -> void:
+	var wait_time := randf_range(ripe_wait_min, ripe_wait_max) if left < 0 else left
+	_stage_timer = get_tree().create_timer(wait_time, false)
+	await _stage_timer.timeout
 	if state == State.RIPE:
 		_fall()
 
@@ -96,15 +132,17 @@ func try_carry() -> bool:
 	queue_free()
 	return true
 
-func _start_rot_timer() -> void:
-	await get_tree().create_timer(fresh_duration).timeout
+func _start_rot_timer(left := -1.0) -> void:
+	_stage_timer = get_tree().create_timer(fresh_duration if left < 0 else left, false)
+	await _stage_timer.timeout
 	if state == State.FRESH_ON_GROUND:
 		_turn_rotten()
 
-func _turn_rotten() -> void:
+func _turn_rotten(left := -1.0) -> void:
 	state = State.ROTTEN
 	sprite.modulate = Color(0.45, 0.3, 0.15)  # brownish tint, swap for a rotten texture if you have one
-	await get_tree().create_timer(rotten_duration).timeout
+	_stage_timer = get_tree().create_timer(rotten_duration if left < 0 else left, false)
+	await _stage_timer.timeout
 	if state == State.ROTTEN:
 		_disappear()
 

@@ -7,7 +7,7 @@ const Catalog = preload("res://scripts/assembly/RobotCatalog.gd")
 func _initialize() -> void:
 	# Keep the failure exit code if an assertion interrupts the test.
 	quit(1)
-	if _test_collection():
+	if _test_collection() and _test_blueprints():
 		print("Workshop tests passed")
 		quit(0)
 
@@ -65,4 +65,52 @@ func _test_collection() -> bool:
 	assert(not progress.special.pending)
 	for id in Catalog.parts("rivet"):
 		assert(parts.owns(id))
+	return true
+
+func _test_blueprints() -> bool:
+	for model in Catalog.MODELS:
+		var progress := Progress.new()
+		progress.path = ""
+		var parts := progress.inventory
+		var other := "rivet" if model == "kettle" else "kettle"
+		assert(progress.can_restore_frame())
+		assert(not progress.select_blueprint("unknown"))
+		assert(progress.select_blueprint(model))
+		assert(progress.assembly.installed(model) == 4)
+		assert(progress.missing(model) == 3 and not progress.can_restore_frame())
+		# A loose part from the starter frame cannot roll again.
+		var engine: String = model + "/engine"
+		assert(parts.store(engine, 0))
+		assert(progress.select_blueprint(other) and progress.missing(other) == 7)
+		assert(_fill_order(progress))
+		var saved := progress.claim_part()
+		assert(saved.begins_with(other + "/"))
+		assert(progress.select_blueprint(model))
+		assert(progress.assembly.installed(model) == 3 and parts.cells[0] == engine)
+		for i in 3:
+			assert(_fill_order(progress))
+			var id := progress.claim_part()
+			assert(id.begins_with(model + "/") and id != engine)
+			assert(progress.missing(model) == 2 - i)
+		assert(progress.collection_progress(model) == "7/7")
+		assert(_fill_order(progress))
+		assert(progress.claim_part() == "" and progress.special.finished())
+		assert(progress.select_blueprint(other))
+		assert(progress.claim_part().begins_with(other + "/") and parts.owns(saved))
+		assert(progress.select_blueprint(model))
+		for id in Catalog.parts(model):
+			if not parts.mounted.has(id):
+				assert(parts.install(id, id))
+		assert(progress.assembly.assemble(model))
+		assert(progress.missing(model) == 7 and not progress.can_restore_frame())
+		assert(_fill_order(progress) and progress.claim_part().begins_with(model + "/"))
+
+	var migrated := Progress.new()
+	migrated.path = ""
+	assert(migrated.inventory.receive("kettle/body"))
+	assert(migrated.inventory.receive("rivet/head"))
+	assert(migrated.select_blueprint("kettle"))
+	assert(migrated.inventory.mounted.has("kettle/body"))
+	assert(not migrated.inventory.cells.has("kettle/body"))
+	assert(migrated.inventory.owns("rivet/head"))
 	return true

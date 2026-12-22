@@ -11,6 +11,7 @@ const BASKET_CLEARANCE := 96.0
 var trees: Array
 var has_room: Callable
 var claimed: Callable
+var covers_tree: Callable
 var selected_fruit: StringName
 var world_bounds := Vector2(-INF, INF)
 var _last_tree: Node2D
@@ -28,6 +29,7 @@ func _on_fruit_selected(kind: StringName) -> void:
 
 func _can_pick(fruit: Fruit) -> bool:
 	return fruit.state == Fruit.State.RIPE \
+		and (not covers_tree.is_valid() or covers_tree.call(fruit.get_parent())) \
 		and (selected_fruit == &"" or fruit.fruit_kind == selected_fruit) \
 		and has_room.call(fruit.fruit_kind)
 
