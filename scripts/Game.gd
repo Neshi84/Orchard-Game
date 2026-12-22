@@ -22,6 +22,7 @@ const Catalog = preload("res://scripts/assembly/RobotCatalog.gd")
 const Progress = preload("res://scripts/assembly/WorkshopProgress.gd")
 const Bench = preload("res://scripts/assembly/AssemblyBench.gd")
 const WORLD_TILE_WIDTH := 1920.0
+const SHADE = preload("res://assets/ground_shadow.tres")
 const CAMERA_SCRIPT := preload("res://scripts/WorldCamera.gd")
 const BARREL_SCENE := preload("res://scenes/Barrel.tscn")
 const PLATFORM_SCENE := preload("res://scenes/BarrelPlatform.tscn")
@@ -105,6 +106,21 @@ func _ready() -> void:
 		_accept_order(workshop.special.pending)
 	else:
 		_present_orders()
+
+func _draw() -> void:
+	# Contact shadows beneath the fixed equipment and the three ground slots.
+	for column in BARRELS_PER_ROW:
+		var foot: Vector2 = barrels[column].position + Vector2(-66, 159)
+		_shadow(foot, 61)
+	_shadow(hedgehog_home.position - Vector2(0, 15), 138)
+	_shadow(pip.position + Vector2(0, 198), 31)
+	_shadow(still.position + Vector2(-116, 132), 117)
+	_shadow(still.position + Vector2(98, 132), 127)
+	_shadow(bottle_crate.position + Vector2(0, 32), 73)
+
+func _shadow(foot: Vector2, radius: float) -> void:
+	var half := Vector2(radius, clampf(radius * 0.16, 6.0, 13.0))
+	draw_texture_rect(SHADE, Rect2(foot - half, half * 2.0), false)
 
 func _register_helper(robot: Node2D, model: String) -> void:
 	_helpers.append(robot)

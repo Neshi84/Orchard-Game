@@ -11,6 +11,7 @@ extends Node2D
 signal fruit_collected(fruit)
 
 const SAPLING = preload("res://assets/sapling.png")
+const SHADE = preload("res://assets/ground_shadow.tres")
 const GROW_SECONDS := 30.0
 const GROUND_Y := 964.0
 const BOOST_SECONDS := 30.0
@@ -33,6 +34,11 @@ func _ready() -> void:
 	if sapling_kind != &"":
 		await _grow_sapling()
 	_until_fruit = randf_range(spawn_interval_min, spawn_interval_max)
+
+func _draw() -> void:
+	var roots := to_local(Vector2(global_position.x, GROUND_Y))
+	var radius := Vector2(78, 13) if sapling_kind != &"" else Vector2(276, 27)
+	draw_texture_rect(SHADE, Rect2(roots - radius, radius * 2.0), false)
 
 func _grow_sapling() -> void:
 	var crown: Sprite2D = $Sprite2D
@@ -65,6 +71,7 @@ func _grow_sapling() -> void:
 	await growth.finished
 	shoot.queue_free()
 	sapling_kind = &""
+	queue_redraw()
 
 func fertilize() -> bool:
 	if sapling_kind != &"" or fertilizer_left > 0.0:

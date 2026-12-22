@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" uid="uid://cjo4t2sab2hsr" path="res://scenes/Fruit.tscn" id="3_s0nni"]
 [ext_resource type="PackedScene" uid="uid://c4mii5kgvtpe2" path="res://scenes/Still.tscn" id="4_kiw3p"]
 [ext_resource type="Texture2D" path="res://assets/river_valley_panorama.png" id="6_aug50"]
+[ext_resource type="Texture2D" path="res://assets/orchard_path.png" id="33_ground"]
+[ext_resource type="Shader" path="res://assets/orchard_path.gdshader" id="34_ground"]
 [ext_resource type="Texture2D" path="res://assets/bottle_notice_board.png" id="7_notice_board"]
 [ext_resource type="PackedScene" path="res://scenes/PlumTree.tscn" id="9_plum_tree"]
 [ext_resource type="PackedScene" path="res://scenes/PearTree.tscn" id="11_pear_tree"]
@@ -29,6 +31,10 @@
 [ext_resource type="Texture2D" path="res://assets/bench_conveyor.png" id="24_clockwork"]
 [ext_resource type="PackedScene" path="res://scenes/Pip.tscn" id="25_pip"]
 [ext_resource type="PackedScene" path="res://scenes/Rivet.tscn" id="26_rivet"]
+
+[sub_resource type="ShaderMaterial" id="PathMaterial"]
+shader = ExtResource("34_ground")
+shader_parameter/atlas = ExtResource("33_ground")
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kvl6k"]
 size = Vector2(1665.2362, 10.566528)
@@ -123,6 +129,15 @@ z_index = -10
 position = Vector2(960, 540)
 scale = Vector2(2.651934, 1.5103)
 texture = ExtResource("6_aug50")
+
+[node name="OrchardPath" type="ColorRect" parent="."]
+z_index = -9
+material = SubResource("PathMaterial")
+offset_left = -1920.0
+offset_top = 920.0
+offset_right = 3840.0
+offset_bottom = 1080.0
+mouse_filter = 2
 
 [node name="Tree" parent="." unique_id=1555952911 instance=ExtResource("2_s0nni")]
 z_index = 1
