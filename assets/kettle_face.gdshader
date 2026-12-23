@@ -27,7 +27,7 @@ void fragment() {
 		float shut = max(blink, smile);
 		paint = mix(paint, enamel, smoothstep(1.12, 1.26, abs(crease) + shut * 1.28));
 		float arc = length(vec2(eye.x * 1.42, crease * 5.0));
-		paint = mix(paint, ink, (1.0 - smoothstep(0.8, 1.15, arc)) * smoothstep(0.65, 1.0, shut));
+		paint = mix(paint, ink, (1.0 - smoothstep(0.8, 1.15, arc)) * smoothstep(0.44, 0.81, shut));
 		COLOR.rgb = mix(paint, COLOR.rgb, smoothstep(1.0, 1.16, r));
 	}
 }

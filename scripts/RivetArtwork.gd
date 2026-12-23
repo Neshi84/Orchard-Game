@@ -19,6 +19,7 @@ const FRUIT_CENTER := Vector2(0, 5)
 const INK := Color("#371408")
 const GearArt = preload("res://scripts/assembly/GearArt.gd")
 const Gear = preload("res://scripts/assembly/RobotGear.gd")
+const Swivel = preload("res://scripts/RobotSwivel.gd")
 const ENAMEL = preload("res://assets/robot_enamel.gdshader")
 
 var tracks := GearArt.new("tracks")
@@ -46,6 +47,11 @@ var _stride := 0.0
 var _blink_in := 2.0
 var _body := Vector2.ZERO
 var _basket := Vector2.ZERO
+var _moving := false
+var _nod := 0.0
+var _nap := 0.0
+var _idle_gaze := REST
+var swivel: Swivel
 
 @onready var steam: CPUParticles2D = $Steam
 @onready var foreground: Node2D = $Foreground
@@ -55,6 +61,9 @@ func _ready() -> void:
 	material = ShaderMaterial.new()
 	material.shader = ENAMEL
 	material.set_shader_parameter("rivet", true)
+	swivel = Swivel.new(material, true)
+	add_child(swivel)
+	move_child(swivel, foreground.get_index())
 	for module in [tracks, engine, clamp_head]:
 		module.hide()
 		add_child(module)
@@ -70,6 +79,7 @@ func configure(parts: Array, paint: Color) -> void:
 	material.set_shader_parameter("enamel", paint)
 
 func walk(distance: float) -> void:
+	_moving = true
 	if tracks.visible:
 		tracks.roll(distance)
 		return
@@ -88,16 +98,42 @@ func _physics_process(delta: float) -> void:
 	_body = Vector2(2.2 * cos(_phase) * _stride, sin(_time * 3.8) * 1.1 - 4.0 * bob + pressure * 2.0)
 	_basket = _body + Vector2(-62 - 4 * sin(_phase) * _stride, -45 + 3.0 * bob)
 	_engine_pose()
-	steam.position = _body + Vector2(-56, -136)
-	engine.position = _body + Vector2(-50, -116)
+	_idle_pose(delta)
+	var side := cos(swivel.yaw)
+	var depth := sin(swivel.yaw)
+	engine.position = _body + Vector2(-50 * side + 19 * depth, -116 - 6 * depth)
+	engine.show_behind_parent = depth + 0.38 * side >= 0
+	steam.position = engine.position + Vector2(-6 * side, -20)
 	clamp_head.visible = shaker
 	if shaker:
-		clamp_head.position = _wrist()
-		clamp_head.rotation = (claw - _wrist()).angle()
+		clamp_head.show_behind_parent = swivel.visible and depth <= 0
+		clamp_head.position = _turn_wrist() if swivel.visible else _wrist()
+		clamp_head.rotation = _turn_heading() if swivel.visible else (claw - _wrist()).angle()
 		clamp_head.grip = grip
 		clamp_head.queue_redraw()
 	queue_redraw()
 	foreground.queue_redraw()
+
+func _idle_pose(delta: float) -> void:
+	var free := not _moving and not working and not boost.active
+	_moving = false
+	swivel.idle(delta, free, _moving and not boost.active)
+	_nod = 0
+	_nap = 0
+	_idle_gaze = _gaze
+	if swivel.gesture == swivel.GREET:
+		# Lift the basket, peer inside, then give it an inquisitive jiggle.
+		var lift := swivel.amount()
+		var jiggle := sin(swivel.progress * TAU * 4) * lift
+		_basket += Vector2(-7 * lift, -18 * lift + 3 * jiggle)
+		_idle_gaze = REST.lerp(_basket, lift)
+		_nod = -0.24 * lift + 0.03 * jiggle
+	elif swivel.gesture == swivel.REST:
+		_nap = swivel.amount()
+		_nod = (0.18 + 0.06 * sin(swivel.progress * TAU * 2)) * _nap
+		_basket.y += 4 * _nap
+	swivel.position = _body + Vector2(0, -68)
+	swivel.pose(swivel.idle_angle(), 1.0 - clampf(absf(_blink_in + 0.07) / 0.07, 0.07, 1.0))
 
 func _engine_pose() -> void:
 	engine.charge = boost.charge
@@ -225,13 +261,19 @@ func _draw() -> void:
 			var lift := maxf(-sin(_phase) * side, 0.0) * _stride
 			var foot := Vector2(side * (22 + 14 * cos(_phase) * _stride + 4 * pressure), -18 - 11 * lift)
 			_part(BOOT, foot, Vector2(44, 37), -0.32 * lift * cos(_phase))
+	if swivel.visible:
+		_draw_turn_tool(self, false)
+		_part(BOILER, _body + Vector2(0, -64), Vector2(98, 86))
+		return
 	if not engine.visible:
 		_part(STACK, _body + Vector2(-51, -111), Vector2(30, 52), -0.18)
 	_draw_arm()
 	_part(BOILER, _body + Vector2(0, -64), Vector2(98, 86))
 	_draw_gauge()
 	_draw_head()
-	_part(TUBE, _body + Vector2(-53, -69), Vector2(29, 12), -0.86)
+	var axle := _body + Vector2(-41, -81)
+	var bar := _basket - axle
+	_part(TUBE, axle + bar * 0.5, Vector2(bar.length(), 12), bar.angle())
 	_part(GEAR, _body + Vector2(-41, -81), Vector2(36, 35), pressure * 1.65 + _phase * 0.25)
 	_part(BASKET, _basket, Vector2(54, 44))
 
@@ -243,15 +285,18 @@ func _draw_gauge() -> void:
 	draw_circle(Vector2.ZERO, 2.0, Color("#ffbe3c"), true, -1, true)
 
 func _draw_head() -> void:
-	var dome := _body + Vector2(-9 * _kick, -125)
-	var look := (_gaze - dome).normalized()
-	var tilt := look.y * 0.09 - 0.21 * _kick
+	var dome := _body + Vector2(-9 * _kick, -125 + 5 * _nap)
+	var look := (_idle_gaze - dome).normalized()
+	var tilt := look.y * 0.09 - 0.21 * _kick + _nod
 	_part(HEAD, dome, Vector2(88, 69), tilt)
-	var blink := clampf(absf(_blink_in + 0.07) / 0.07, 0.07, 1.0)
+	var blink := clampf(absf(_blink_in + 0.07) / 0.07, 0.07, 1.0 - 0.93 * _nap)
 	for x in [-2.0, 24.0]:
 		var eye := dome + Vector2(x, 6).rotated(tilt)
 		draw_set_transform(eye, tilt, Vector2(0.88, blink))
-		if happy:
+		if _nap > 0.84:
+			draw_set_transform(eye, tilt)
+			draw_arc(Vector2(0, -3), 5.8, 0.38, PI - 0.38, 12, INK, 2.9, true)
+		elif happy:
 			draw_arc(Vector2(0, 2), 5.4, PI, TAU, 14, INK, 3.6, true)
 		else:
 			draw_circle(Vector2.ZERO, 8.6, Color("#fff5d8"), true, -1, true)
@@ -281,7 +326,52 @@ func _draw_arm() -> void:
 		x += span
 	draw_texture_rect_region(PARTS, Rect2(length - 9, -11, 14, 22), CUFF)
 
+func _turn_wrist() -> Vector2:
+	return _body + Vector2(66 * cos(swivel.yaw), -78 + 17 * sin(swivel.yaw))
+
+func _turn_heading() -> float:
+	return Vector2(cos(swivel.yaw), 0.46 * sin(swivel.yaw)).angle()
+
+func _draw_turn_tool(canvas: Node2D, front: bool) -> void:
+	var side := cos(swivel.yaw)
+	var depth := sin(swivel.yaw)
+	if not engine.visible and front == (depth + 0.38 * side < 0):
+		canvas.draw_set_transform(engine.position + Vector2(0, 5), -0.18 * side)
+		canvas.draw_texture_rect_region(PARTS, Rect2(-15, -26, 30, 52), STACK)
+	if front == (depth <= 0):
+		var gear := _body + Vector2(-41 * side, -81 - 8 * depth)
+		var basket := _body + Vector2(-62 * side, -45 - 13 * depth)
+		var link := basket - gear
+		canvas.draw_set_transform(gear, link.angle())
+		canvas.draw_texture_rect_region(PARTS, Rect2(0, -6, link.length(), 12), TUBE)
+		canvas.draw_set_transform(gear, swivel.yaw * 2)
+		canvas.draw_texture_rect_region(PARTS, Rect2(-18, -17, 36, 35), GEAR)
+		canvas.draw_set_transform(basket, 0.09 * depth)
+		canvas.draw_texture_rect_region(PARTS, Rect2(-27, -22, 54, 44), BASKET)
+	else:
+		var shoulder := _body + Vector2(35 * side, -80 + 8 * depth)
+		var pivot := _turn_wrist()
+		var shaft := pivot - shoulder
+		canvas.draw_set_transform(shoulder, shaft.angle())
+		canvas.draw_texture_rect_region(PARTS, Rect2(0, -8, shaft.length(), 16), TUBE)
+		canvas.draw_texture_rect_region(PARTS, Rect2(-4, -10, 11, 20), CUFF)
+		if not shaker:
+			_draw_fingers(canvas, pivot, _turn_heading())
+
+func _draw_fingers(canvas: Node2D, pivot: Vector2, angle: float) -> void:
+	for side in [1.0, -1.0]:
+		var opening := lerpf(0.46, 0.15, grip)
+		canvas.draw_set_transform(pivot, angle - side * opening, Vector2(1, side))
+		canvas.draw_texture_rect_region(PARTS, Rect2(-5, -26, 42, 27), FINGER)
+	canvas.draw_set_transform(pivot)
+	canvas.draw_circle(Vector2.ZERO, 7.2, INK, true, -1, true)
+	canvas.draw_circle(Vector2.ZERO, 5.2, Color("#df7b14"), true, -1, true)
+	canvas.draw_circle(Vector2(-1, -1), 3.4, Color("#ffd567"), true, -1, true)
+
 func _draw_foreground() -> void:
+	if swivel.visible:
+		_draw_turn_tool(foreground, true)
+		return
 	# Real fruit travels between the moving parts and these front edges.
 	foreground.draw_texture_rect_region(PARTS, Rect2(_basket + Vector2(-27, -5), Vector2(54, 27)),
 		Rect2(772, 620, 351, 175))
@@ -296,14 +386,7 @@ func _draw_foreground() -> void:
 		foreground.draw_circle(Vector2.ZERO, 13, Color("#28400e"))
 		foreground.draw_circle(Vector2.ZERO, 11, Color("#96c632"))
 		foreground.draw_line(Vector2(-10, 0), Vector2(12, 0), Color("#436515"), 2.0)
-	for side in [1.0, -1.0]:
-		var opening := lerpf(0.46, 0.15, grip)
-		foreground.draw_set_transform(pivot, angle - side * opening, Vector2(1, side))
-		foreground.draw_texture_rect_region(PARTS, Rect2(-5, -26, 42, 27), FINGER)
-	foreground.draw_set_transform(pivot)
-	foreground.draw_circle(Vector2.ZERO, 7.2, INK, true, -1, true)
-	foreground.draw_circle(Vector2.ZERO, 5.2, Color("#df7b14"), true, -1, true)
-	foreground.draw_circle(Vector2(-1, -1), 3.4, Color("#ffd567"), true, -1, true)
+	_draw_fingers(foreground, pivot, angle)
 	if sparkle > 0.0:
 		for side in [-1, 1]:
 			var p := claw + Vector2(side * 34, -14 + side * 8)

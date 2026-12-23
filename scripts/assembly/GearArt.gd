@@ -148,8 +148,9 @@ func _hose() -> void:
 	angle = Vector2(cos(angle) * reach, sin(angle)).angle()
 	var end := mouth - Vector2.from_angle(angle) * 25.0
 	var points := PackedVector2Array()
+	var bend := Vector2(13 * reach, lerpf(4.0, -14.0, reach))
 	for i in 13:
-		points.append(Vector2.ZERO.bezier_interpolate(Vector2(13 * reach,-14), end - Vector2(11 * reach,9), end, i / 12.0))
+		points.append(Vector2.ZERO.bezier_interpolate(bend, end - Vector2(11 * reach,9), end, i / 12.0))
 	draw_polyline(points, INK, 15.0, true)
 	draw_polyline(points, Color("#746367"), 11.0, true)
 	for i in range(1, 12, 2):

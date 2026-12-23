@@ -10,14 +10,19 @@ var engine := GearArt.new("twin")
 var boost := preload("res://scripts/assembly/ExperimentalEngine.gd").new()
 var vacuum := GearArt.new("vacuum")
 var _paint := ShaderMaterial.new()
+var swivel := preload("res://scripts/RobotSwivel.gd").new(_paint, false)
+var _moving := false
 
 @onready var player: AnimationPlayer = $AnimationPlayer
 @onready var steam: CPUParticles2D = $Chassis/Chimney/SteamOutlet/BoilerSteam
 @onready var head: Node2D = $Chassis/Head
 @onready var chassis: Node2D = $Chassis
 @onready var arm: Node2D = $Chassis/NearArm
+@onready var far_arm: Node2D = $Chassis/FarArm
+@onready var socket := far_arm.position
+@onready var stack: Node2D = $Chassis/Chimney
 @onready var shoulder := arm.position
-@onready var stack_x: float = $Chassis/Chimney.position.x
+@onready var stack_rest := stack.position
 @onready var face: ShaderMaterial = $Chassis/Head/Dome.material
 @onready var wrist: Node2D = $Chassis/FarArm/Wrist
 @onready var held: Sprite2D = $Chassis/FarArm/Wrist/HeldFruit
@@ -39,6 +44,12 @@ var _turn := 0.0
 func _ready() -> void:
 	_paint.shader = ENAMEL
 	$Chassis/Boiler.material = _paint
+	swivel.position = Vector2(0, -246)
+	swivel.scale = Vector2.ONE / scale.x
+	chassis.add_child(swivel)
+	chassis.move_child(swivel, far_arm.get_index())
+	chassis.move_child(stack, far_arm.get_index())
+	stack.show_behind_parent = true
 	# The original Kettle rig uses full-resolution texture coordinates.
 	for module in [tracks, engine, vacuum]:
 		module.scale = Vector2.ONE / scale.x
@@ -90,6 +101,8 @@ func _physics_process(delta: float) -> void:
 	var t := player.current_animation_position
 	if vacuum.visible:
 		vacuum.suction = smoothstep(0.12, 0.41, t) * (1.0 - smoothstep(0.78, 1.0, t)) if clip == &"pickup" else boost.power
+	swivel.idle(delta, clip == &"idle" and not _moving and not boost.active, _moving and not boost.active)
+	_moving = false
 	_engine_pose(clip == &"pickup")
 	var smile := 0.0
 	var look := Vector2(0.8, 0.0)
@@ -101,6 +114,20 @@ func _physics_process(delta: float) -> void:
 		# Look around between puffs, leading the swivel of the lid.
 		var angle := t * TAU / player.current_animation_length
 		look = Vector2(cos(angle), 0.4 * sin(angle))
+		var weight := swivel.amount()
+		if swivel.gesture == swivel.GREET:
+			# A broad wind-up, two quick little waves and a happy squint.
+			var wave := sin(swivel.progress * TAU * 3)
+			arm.rotation += weight * (1.87 + 0.27 * wave)
+			$Chassis/NearArm/Wrist.rotation += weight * 0.62 * wave
+			head.rotation += weight * 0.14
+			look = Vector2(-1, -0.4)
+			smile = smoothstep(0.4, 0.76, weight)
+		elif swivel.gesture == swivel.REST:
+			head.rotation -= weight * 0.18
+			$Chassis/Chimney.rotation += weight * 0.17
+			look = Vector2(-0.85, -1)
+			smile = smoothstep(0.4, 0.76, weight) * smoothstep(0.42, 0.5, swivel.progress)
 	elif clip == &"walk" or clip == &"pickup":
 		if held.visible:
 			_raise_fruit(t)
@@ -114,6 +141,7 @@ func _physics_process(delta: float) -> void:
 	if _blink_in < -0.16:
 		_blink_in = randf_range(2.2, 4.4)
 	var blink := 1.0 - smoothstep(0.015, 0.08, absf(_blink_in + 0.08))
+	_swivel_pose(blink)
 	face.set_shader_parameter("gaze", _gaze)
 	face.set_shader_parameter("blink", blink if clip != &"pickup" else 0.0)
 	face.set_shader_parameter("smile", smile)
@@ -124,52 +152,59 @@ func _engine_pose(picking: bool) -> void:
 	if surge and not _surging:
 		_steam_burst.restart()
 	_surging = surge
-	if _spinning and not (surge and vacuum.visible):
-		# Restore the unkeyed axes, including when a part is swapped mid-turn.
-		chassis.transform = Transform2D(chassis.rotation, chassis.position)
-		arm.position = shoulder
-		arm.scale = Vector2.ONE
-		arm.show_behind_parent = false
-		vacuum.show_behind_parent = false
-		vacuum.position = $Chassis/FarArm.position
-		vacuum.depth = 0.0
-		$Chassis/Chimney.position.x = stack_x
-		_spinning = false
-		glints.queue_redraw()
 	if not surge:
 		return
 	var wave := TAU * 4.0 * boost.phase
 	var kick := boost.power
 	head.rotation += (-0.13 + 0.09 * cos(wave)) * kick
 	$Chassis/NearArm/Wrist.rotation += 0.62 * cos(wave) * kick
-	if vacuum.visible:
-		_spin()
-	else:
+	if not vacuum.visible:
 		chassis.rotation -= (0.21 + 0.04 * sin(wave)) * kick
 		arm.rotation += (1.0 + 0.86 * sin(wave)) * kick
-		$Chassis/FarArm.rotation -= (0.89 + 0.75 * cos(wave + 0.4)) * kick
+		far_arm.rotation -= (0.89 + 0.75 * cos(wave + 0.4)) * kick
 		wrist.rotation -= 0.73 * sin(wave) * kick
 
-func _spin() -> void:
-	_spinning = true
-	_turn = TAU * 3 * smoothstep(0.0, 1.0, boost.phase)
+func _swivel_pose(blink: float) -> void:
+	var spin := _surging and vacuum.visible
+	if spin or _spinning:
+		glints.queue_redraw()
+	_spinning = spin
+	_turn = TAU * 3 * smoothstep(0.0, 1.0, boost.phase) if spin else swivel.idle_angle()
+	if not swivel.visible and _turn == 0.0:
+		return
+	swivel.pose(_turn, blink, boost.power)
+	for part in [head, $Chassis/FarShoulderBearing, $Chassis/DialEnamel, $Chassis/Needle]:
+		part.visible = not swivel.visible
+	if not swivel.visible:
+		stack.position = stack_rest
+		stack.show_behind_parent = true
+		for limb in [arm, far_arm]:
+			limb.transform = Transform2D(limb.rotation, shoulder if limb == arm else socket)
+			limb.show_behind_parent = false
+		vacuum.show_behind_parent = false
+		vacuum.transform = Transform2D(0.0, Vector2.ONE / scale.x, 0.0, socket)
+		vacuum.depth = 0.0
+		return
+	# All attachments travel around the same vertical shaft. Neither the
+	# boiler's bottom band nor the legs inherit the turn.
 	var depth := sin(_turn)
 	var side := cos(_turn)
-	# The boiler swivels on its base. Project the two shoulders onto opposite
-	# sides of an ellipse and pass the far tool behind the boiler each half turn.
 	var facing := 1.0 if side >= 0 else -1.0
-	chassis.transform = Transform2D(-0.08 * depth, Vector2(facing, 1), 0, chassis.position)
-	var reach := absf(side)
-	$Chassis/Chimney.position.x = stack_x * reach
-	var socket: Vector2 = $Chassis/FarArm.position
-	vacuum.position = Vector2(socket.x * reach, socket.y + 102 * depth)
+	var reach := maxf(0.05, absf(side))
+	stack.position = Vector2(stack_rest.x * side + 205 * depth, stack_rest.y - 65 * depth)
+	stack.show_behind_parent = -depth - 0.66 * side < 0.0
+	var intake := Vector2(socket.x * side, socket.y + 102 * depth)
+	vacuum.transform = Transform2D(0.0, Vector2(facing, 1) / scale.x, 0.0, intake)
 	vacuum.depth = depth
 	vacuum.show_behind_parent = depth < 0
-	arm.show_behind_parent = depth > 0
-	arm.position = Vector2(shoulder.x * reach, shoulder.y - 110 * depth)
-	arm.scale = Vector2(0.5 + 0.5 * reach, 1.0)
-	arm.rotation = (1.15 - depth * 0.41) * boost.power
-	glints.queue_redraw()
+	var lift := 1.15 * boost.power if spin else 0.15 * swivel.amount()
+	for limb in [arm, far_arm]:
+		var origin := shoulder if limb == arm else socket
+		var z := -depth if limb == arm else depth
+		var angle := lift + 0.41 * z if limb == arm else -lift - 0.41 * z
+		var at := Vector2(origin.x * side, origin.y + 100 * z)
+		limb.transform = Transform2D(Vector2(facing * (0.6 + 0.4 * reach), 0), Vector2.DOWN, at) * Transform2D(angle, Vector2.ZERO)
+		limb.show_behind_parent = z < 0
 
 func watch_fruit(point: Vector2) -> void:
 	_focus = point
@@ -256,6 +291,7 @@ func idle(delta: float) -> void:
 		_steam_burst.restart()
 
 func walk(distance: float, delta: float) -> void:
+	_moving = true
 	if tracks.visible:
 		tracks.roll(distance)
 		idle(0.0)
