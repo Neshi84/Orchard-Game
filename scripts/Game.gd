@@ -492,15 +492,26 @@ func _on_hedgehog_visit_timeout(debug_visit := false) -> void:
 	hedgehog.queue_free()
 	_schedule_hedgehog_visit()
 
+func _best_barrel(kind: StringName) -> Area2D:
+	# The first barrel in the row may have just been emptied. Finish a
+	# matching batch elsewhere on the racks before starting a new one.
+	var best: Area2D
+	for barrel in barrels:
+		if not barrel.can_accept_fruit(kind):
+			continue
+		if not best or barrel.current_amount > best.current_amount:
+			best = barrel
+	return best
+
 func _route_fruit(fruit_kind: StringName, fruit_texture: Texture2D) -> bool:
 	var sharing: bool = workshop.special.wants(fruit_kind)
 	var needed: bool = current_order and current_order.needs.get(fruit_kind, 0) > bottle_counts[fruit_kind] + crew.underway(fruit_kind)
 	if not sharing or (needed and not _share_next):
-		for barrel in barrels:
-			if barrel.add_fruit(fruit_kind, fruit_texture):
-				if sharing:
-					_share_next = true
-				return true
+		var barrel := _best_barrel(fruit_kind)
+		if barrel and barrel.add_fruit(fruit_kind, fruit_texture):
+			if sharing:
+				_share_next = true
+			return true
 	if sharing and workshop.special.collect(fruit_kind):
 		_share_next = false
 		_update_special()

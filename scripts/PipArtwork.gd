@@ -41,6 +41,8 @@ func _process(delta: float) -> void:
 	near_wing.rotation = lerpf(-1.13, -0.22 + 0.79 * sin(beat), _wing_speed)
 	far_wing.rotation = lerpf(-0.68, -0.52 + 0.69 * sin(beat - 0.85), _wing_speed)
 	tail.rotation = lerpf(0.69, 0.18 + 0.16 * bob - bank, _wing_speed)
+	# Lean forward on the perch so the folded wings clear the ports.
+	rig.position.x = 11.0 * (1.0 - _wing_speed)
 	rig.position.y = -4.0 * bob * _wing_speed * (1.0 - reach)
 	rig.rotation = lerpf(0.038 * sin(2.8 * _time) + bank, DIP, reach)
 	beak.rotation = lerpf(-0.15 + 0.045 * bob, BEAK_ANGLE, reach)

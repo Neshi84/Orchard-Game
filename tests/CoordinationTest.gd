@@ -1,0 +1,255 @@
+extends SceneTree
+
+## godot --headless --fixed-fps 60 --path . --script tests/CoordinationTest.gd
+const GAME = preload("res://scenes/Game.tscn")
+const Crew = preload("res://scripts/OrchardCrew.gd")
+const Fruit = preload("res://scripts/Fruit.gd")
+const Barrel = preload("res://scripts/Barrel.gd")
+const Order = preload("res://scripts/OrchardOrder.gd")
+var game
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _start(path := "") -> void:
+	game = GAME.instantiate()
+	game.workshop.path = path
+	root.add_child(game)
+	if game.current_order == null:
+		game.order_picker.cards[0].action.pressed.emit()
+	for timer in [game.squirrel_peek_timer, game.pig_visit_timer, game.fox_visit_timer, game.hedgehog_visit_timer]:
+		timer.stop()
+	for tree in game.trees:
+		tree.max_fruits = 0
+	for robot in game._helpers:
+		robot.set_physics_process(false)
+
+func _run() -> void:
+	_start()
+	var ok := _test_routing()
+	game.queue_free()
+	await process_frame
+	_start()
+	ok = ok and _test_crew()
+	game.queue_free()
+	await process_frame
+	_start()
+	ok = ok and await _test_automatic_handoff()
+	game.queue_free()
+	await process_frame
+	_start()
+	ok = ok and await _test_ports()
+	game.queue_free()
+	await process_frame
+	var temp := FileAccess.create_temp(FileAccess.WRITE, "coordination-test", "cfg", true)
+	var path := temp.get_path_absolute()
+	temp.close()
+	_start()
+	ok = ok and await _test_pip(path)
+	game.queue_free()
+	await process_frame
+	_start()
+	ok = ok and await _test_debug_pip(path)
+	game.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(path)
+	if ok:
+		print("Barrel routing, helper priorities and Pip handoff tests passed")
+	quit(0 if ok else 1)
+
+func _test_routing() -> bool:
+	var first = game.barrels[0]
+	var second = game.barrels[1]
+	var last = game.barrels[2]
+	second.add_fruit(&"apple", null)
+	for i in 4:
+		last.add_fruit(&"apple", null)
+	assert(game._route_fruit(&"apple", null))
+	assert(last.current_amount == 5 and second.current_amount == 1 and first.current_amount == 0)
+	assert(game._route_fruit(&"apple", null) and second.current_amount == 2)
+	assert(game._route_fruit(&"pear", null) and first.current_amount == 1)
+	return not game._route_fruit(&"plum", null)
+
+func _test_crew() -> bool:
+	var k = game.robot_helper
+	var r = game.get_node("Rivet")
+	game.current_order = Order.new("Market", {&"apple": 2, &"pear": 1}, 0)
+	for i in 4:
+		game.barrels[2].add_fruit(&"pear", null)
+	game.crew.refresh()
+	assert(k.selected_fruit == &"pear" and r.selected_fruit == &"pear")
+	game._spawn_helper("kettle")
+	game._spawn_helper("rivet")
+	game.crew.refresh()
+	assert(game._helpers[2].selected_fruit == &"apple" and game._helpers[3].selected_fruit == &"apple")
+	# With only apples on the ground, Kettle can work while Rivet handles the pear.
+	var apple = game.varieties.apple
+	apple._spawn_fruit_at(Vector2(170, 968), null, {"state": Fruit.State.FRESH_ON_GROUND, "angle": 0, "left": 10.0})
+	game.crew.refresh()
+	assert(k.selected_fruit == &"apple" and r.selected_fruit == &"pear")
+	var pear = game.varieties.pear
+	pear._spawn_fruit_at(Vector2(650, 968), null, {"state": Fruit.State.FRESH_ON_GROUND, "angle": 0, "left": 10.0})
+	k._target = apple.active_fruits[0]
+	game.crew.refresh()
+	assert(k.selected_fruit == &"apple" and k._target == apple.active_fruits[0])
+	k._target = null
+	game.crew.refresh()
+	assert(k.selected_fruit == &"pear")
+	assert(game._route_fruit(&"pear", null))
+	game.crew.refresh()
+	assert(k.selected_fruit == &"apple" and r.selected_fruit == &"apple")
+	game.crew.assign(k, Crew.FREE, 0)
+	game.crew.assign(r, Crew.PLUM, 1)
+	return k.selected_fruit == &"" and r.selected_fruit == &"plum" and not game.crew.covers(pear, r)
+
+func _test_automatic_handoff() -> bool:
+	# Both robots can help with pears, even though apples are listed first.
+	game.current_order = Order.new("Market", {&"apple": 2, &"pear": 1}, 0)
+	var pear = game.varieties.pear
+	var point = pear.spawn_points[0]
+	point.set_meta("occupied", true)
+	pear._spawn_fruit_at(point.global_position, point, {"state": Fruit.State.RIPE, "left": 10.0})
+	pear._spawn_fruit_at(Vector2(645, 968), null, {"state": Fruit.State.FRESH_ON_GROUND, "angle": 0, "left": 10.0})
+	for i in 3:
+		game.barrels[2].add_fruit(&"pear", null)
+	game.crew.refresh()
+	for robot in game._helpers:
+		assert(robot.selected_fruit == &"pear")
+		robot.set_physics_process(true)
+	for i in 320:
+		await process_frame
+		if game.barrels[2].current_amount == 5:
+			break
+	assert(game.barrels[2].current_amount == 5 and pear.active_fruits.is_empty())
+	assert(game.barrels[0].current_amount == 0 and game.barrels[1].current_amount == 0)
+	for i in 240:
+		await process_frame
+	game.gold = 5
+	assert(game.still.install_conveyor())
+	assert(game.still.start_distilling(5, &"apple"))
+	# The delivery should already be at the dock when the existing job clears.
+	for i in 580:
+		await process_frame
+		if game.bottle_counts.apple == 1:
+			break
+	assert(game.bottle_counts.apple == 1 and game.pip.cargo.get("kind") == &"pear")
+	for i in 20:
+		await process_frame
+	return game.pip.cargo.is_empty() and game.still.pending_units(&"pear") == 1
+
+func _test_pip(path: String) -> bool:
+	assert(game.still.start_distilling(5, &"pear"))
+	game.barrels[0].restore({"state": Barrel.State.READY, "kind": &"apple", "amount": 5})
+	game.barrels[1].restore({"state": Barrel.State.READY, "kind": &"plum", "amount": 5})
+	for frame in 310:
+		await process_frame
+		if not game.pip.cargo.is_empty() and not game.pip._busy:
+			break
+	assert(game.still.available_slot() == -1 and game.pip.cargo.get("kind") == &"apple")
+	assert(game.barrels[0].current_amount == 0 and game.barrels[1].state == Barrel.State.READY)
+	assert(game.crew.underway(&"apple") == 1 and game.pip.bird.reach == 0.0)
+	game.workshop.path = path
+	assert(game.workshop.save())
+	game.queue_free()
+	await process_frame
+	_start(path)
+	assert(game.pip.bird.level == 1.0 and game.pip.bird.flying and game.pip.cargo.kind == &"apple")
+	assert(game.pip._waiting.size() == 1 and game.crew.underway(&"apple") == 1)
+	# A player can still take the last slot while Pip is reaching for it.
+	game.gold = 15
+	assert(game.still.add_boiler())
+	for i in 5:
+		await process_frame
+	assert(game.pip._busy)
+	game.barrels[1]._empty_into_still()
+	for i in 36:
+		await process_frame
+	assert(game.pip.cargo.kind == &"apple" and game.pip._waiting.is_empty())
+	assert(game.still.pending_units(&"plum") == 1 and game.still.pending_units(&"apple") == 0)
+	assert(game.still.add_boiler())
+	for i in 65:
+		await process_frame
+	return game.pip.cargo.is_empty() and game.still.pending_units(&"apple") == 1 and game.crew.underway(&"apple") == 1
+
+func _test_ports() -> bool:
+	var art = game.still.artwork
+	var pip = game.pip
+	assert(art.port_visible(0) and not art.port_visible(1))
+	game.gold = 30
+	for i in 3:
+		assert(game.still.add_boiler())
+	for i in 32:
+		await process_frame
+	assert(art.port_visible(3))
+	assert(game.still.start_distilling(5, &"pear"))
+	assert(game.still.start_distilling(5, &"apple"))
+	pip.restore_delivery({"kind": &"plum", "amount": 5})
+	for i in 6:
+		await process_frame
+	assert(pip.bird.reach > 0.0)
+	# Claim the third row mid-reach. Pip must move before releasing the load.
+	assert(game.still.start_distilling(5, &"apple"))
+	for i in 105:
+		await process_frame
+		if art._pouring_port >= 0:
+			break
+	assert(art._pouring_port == 3 and game.still._slots[3].fruit == &"plum")
+	for i in 3:
+		await process_frame
+	var expected: Vector2 = art.port_position(3) + Vector2.UP * art.POUR_GAP
+	assert(pip.bird.tip.global_position.distance_to(expected) < 0.5)
+	for i in 54:
+		await process_frame
+	return art._pouring_port == -1 and pip.cargo.is_empty()
+
+func _test_debug_pip(path: String) -> bool:
+	var debug = game.get_node("UI/DebugDialog")
+	var lead = game.pip
+	assert(game.still.start_distilling(5, &"pear"))
+	game.barrels[0].restore({"state": Barrel.State.READY, "kind": &"apple", "amount": 5})
+	debug.open()
+	assert(paused and not debug.spawn_pip.disabled)
+	debug.spawn_pip.pressed.emit()
+	var second = lead.get_node("Pip2")
+	assert(not paused and second.station == lead.station)
+	assert(second.bird.global_position.distance_to(lead.bird.global_position) > 100)
+	debug.open()
+	assert(debug.spawn_pip.disabled)
+	debug.dismiss()
+	# The team sees jobs queued before spawning and on newly built racks.
+	game._add_barrel_upgrade()
+	game._add_barrel_upgrade()
+	game.barrels[3].restore({"state": Barrel.State.READY, "kind": &"plum", "amount": 5})
+	for i in 325:
+		await process_frame
+		if lead.deliveries().size() == 2 and not lead._busy and not second._busy:
+			break
+	assert(lead.cargo.kind != second.cargo.kind and lead._waiting.is_empty())
+	assert(lead.bird.global_position.distance_to(second.bird.global_position) > 100)
+	assert(game.crew.underway(&"apple") == 1 and game.crew.underway(&"plum") == 1)
+	game.workshop.path = path
+	assert(game.workshop.save())
+	# Keep the two-load checkpoint to replay with only the original Pip.
+	game.workshop.path = ""
+	game.gold = 15
+	assert(game.still.add_boiler() and game.still.add_boiler())
+	var ports := []
+	for i in 175:
+		await process_frame
+		var row: int = game.still.artwork._pouring_port
+		if row >= 0 and row not in ports:
+			ports.append(row)
+		assert(lead.bird.reach == 0.0 or second.bird.reach == 0.0)
+	assert(ports == [1, 2])
+	assert(lead.deliveries().is_empty())
+	assert(game.still.pending_units(&"apple") == 1 and game.still.pending_units(&"plum") == 1)
+	game.queue_free()
+	await process_frame
+	_start(path)
+	assert(not game.pip.has_node("Pip2") and game.pip.deliveries().size() == 2)
+	game.gold = 15
+	assert(game.still.add_boiler() and game.still.add_boiler())
+	for i in 135:
+		await process_frame
+	assert(game.still.pending_units(&"apple") == 1 and game.still.pending_units(&"plum") == 1)
+	return game.pip.deliveries().is_empty()

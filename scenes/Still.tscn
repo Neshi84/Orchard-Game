@@ -197,9 +197,6 @@ sprite_frames = SubResource("SpriteFrames_sdlpt")
 [node name="Conveyor" parent="." instance=ExtResource("12_conveyor")]
 visible = false
 
-[node name="PipDock" type="Marker2D" parent="."]
-position = Vector2(-172, 38)
-
 [node name="BottleSpawnPoint" type="Marker2D" parent="." unique_id=2088601632]
 position = Vector2(121.8, 51.9)
 scale = Vector2(1.05, 1.05)
@@ -238,6 +235,10 @@ position = Vector2(0, 50)
 scale = Vector2(3.2, 3.2)
 texture = SubResource("GradientTexture2D_furnace_glow")
 
+[node name="ArchMount" type="Node2D" parent="Artwork"]
+
+[node name="TankMount" type="Node2D" parent="Artwork"]
+
 [node name="LidMount" type="Node2D" parent="Artwork"]
 
 [node name="BoilerJointSteam" type="CPUParticles2D" parent="Artwork/LidMount" unique_id=1517248436]
@@ -258,7 +259,7 @@ scale_amount_max = 0.87
 scale_amount_curve = SubResource("Curve_steam_growth")
 color_ramp = SubResource("Gradient_steam_fade")
 
-[node name="CondenserJointSteam" type="CPUParticles2D" parent="." unique_id=1255908842]
+[node name="CondenserJointSteam" type="CPUParticles2D" parent="Artwork/TankMount" unique_id=1255908842]
 visible = false
 position = Vector2(43.5, -124.2)
 emitting = false

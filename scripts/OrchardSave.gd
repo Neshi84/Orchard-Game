@@ -5,6 +5,7 @@ extends RefCounted
 const Order = preload("res://scripts/OrchardOrder.gd")
 
 static func snapshot(game) -> Dictionary:
+	var loads = game.pip.deliveries()
 	var orders := []
 	for offer in game.offers:
 		orders.append(offer.snapshot())
@@ -34,7 +35,8 @@ static func snapshot(game) -> Dictionary:
 		"trees": game.trees.map(func(tree): return tree.snapshot()),
 		"platforms": game.platforms.get_child_count(),
 		"barrels": game.barrels.map(func(barrel): return barrel.snapshot()),
-		"station": game.still.snapshot(), "pip": game.pip.cargo.duplicate(),
+		"station": game.still.snapshot(), "pip": loads[0].duplicate() if loads else {},
+		"pip_next": loads[1].duplicate() if loads.size() > 1 else {},
 		"helpers": helpers, "jobs": game.crew.jobs.duplicate(true), "follow": game.crew.following,
 		"gear": game.crew.gear.snapshot(),
 		"bags": game.get_node("UI/Fertilizer").inventory, "sty": game.pigsty.waiting,
@@ -75,7 +77,7 @@ static func restore(game, saved: Dictionary) -> void:
 		game.barrels[i].restore(saved.barrels[i])
 	game._stock_display()
 	game.still.restore(saved.station)
-	game.pip.restore_delivery(saved.pip)
+	game.pip.restore_delivery(saved.pip, saved.get("pip_next", {}))
 	game.crew.following = saved.follow
 	game.crew.gear.restore(game._helpers, saved.get("gear", {}))
 	for robot in game._helpers:

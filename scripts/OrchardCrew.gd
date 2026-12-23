@@ -2,6 +2,7 @@ extends RefCounted
 
 ## Work assignments are keyed by model and build number, independent of spawn order.
 const FRUITS = preload("res://scripts/OrchardOrder.gd").FRUITS
+const Fruit = preload("res://scripts/Fruit.gd")
 const ICONS = preload("res://scripts/FruitLabel.gd").FRUIT_TEXTURES
 const AREAS := ["All areas", "Left orchard", "Middle orchard", "Right orchard"]
 const MODES := ["Follow order", "Free harvest", "Apple", "Plum", "Pear"]
@@ -73,8 +74,9 @@ func tick(delta: float) -> void:
 
 func underway(kind: StringName) -> int:
 	var count: int = game.still.pending_units(kind)
-	if game.pip.cargo.get("kind") == kind:
-		count += 1
+	for load in game.pip.deliveries():
+		if load.kind == kind:
+			count += 1
 	for barrel in game.barrels:
 		if barrel.current_amount == barrel.capacity and barrel._batch_fruit_kind == kind:
 			count += 1
@@ -87,23 +89,54 @@ func _tasks() -> Array:
 			var missing: int = game.current_order.needs[kind] - game.bottle_counts[kind] - underway(kind)
 			if missing > 0:
 				work.append(kind)
-	# Split multi-fruit work, but finish the regular customer's stock first.
+	# Prefer the closest regular batch to completion. Equal fills keep
+	# the customer's order, so an empty rack has a stable first choice.
+	if work.size() > 1:
+		var amounts := {}
+		for kind in work:
+			var barrel = game._best_barrel(kind)
+			amounts[kind] = barrel.current_amount if barrel else 0
+		work.sort_custom(func(a, b): return amounts[a] > amounts[b])
 	if work.is_empty():
 		for kind in FRUITS:
 			if game.workshop.special.wants(kind):
 				work.append(kind)
 	return work
 
-func _pick(robot, tasks: Array, index: int) -> StringName:
+func _can_harvest_now(robot, kind: StringName) -> bool:
+	var ground: bool = robot.get_meta("model") == "kettle"
+	for tree in game.trees:
+		if tree.get_meta("variety") != kind or not covers(tree, robot):
+			continue
+		for fruit in tree.active_fruits:
+			var ready: bool = fruit.is_on_ground() if ground else fruit.state == Fruit.State.RIPE
+			if ready and not game._claimed_by_other(fruit, robot):
+				return true
+	return false
+
+func _pick(robot, tasks: Array, assigned: Dictionary) -> StringName:
 	var mode: int = job(robot).mode
 	if mode >= APPLE:
 		return FRUITS[mode - APPLE]
 	if mode == FREE or tasks.is_empty():
 		return &""
-	for offset in tasks.size():
-		var kind: StringName = tasks[(index + offset) % tasks.size()]
-		if game._has_room_for(kind) and _grows_here(robot, kind):
-			return kind
+	# Let a helper finish a valid claim instead of resetting its reach
+	# every time a teammate changes the order of the partial batches.
+	if is_instance_valid(robot._target) and robot.selected_fruit in tasks \
+			and game._has_room_for(robot.selected_fruit) and covers(robot._target.get_parent(), robot):
+		return robot.selected_fruit
+	var preferred := &""
+	var available := &""
+	for kind in tasks:
+		if not game._has_room_for(kind) or not _grows_here(robot, kind):
+			continue
+		if preferred == &"" or assigned.get(kind, 0) < assigned.get(preferred, 0):
+			preferred = kind
+		if tasks.size() > 1 and _can_harvest_now(robot, kind):
+			if available == &"" or assigned.get(kind, 0) < assigned.get(available, 0):
+				available = kind
+	if preferred != &"":
+		return available if available != &"" else preferred
 	# Never strand the crew behind three mismatched partial batches.
 	var fullest := 0
 	var fallback := &""
@@ -134,12 +167,18 @@ func refresh() -> void:
 		if total == 0 and not missing.is_empty():
 			detail = "Need " + ", ".join(missing)
 		game.order_scroll.show_progress(detail)
-	var index := 0
+	# Count each model separately. The first picker and collector share
+	# a priority, while additional pairs can cover another variety.
+	var assignments := {}
 	for robot in game._helpers:
 		var entry := job(robot)
-		var kind := _pick(robot, tasks, index)
+		var model: String = robot.get_meta("model")
+		if not assignments.has(model):
+			assignments[model] = {}
+		var assigned: Dictionary = assignments[model]
+		var kind := _pick(robot, tasks, assigned)
 		if entry.mode == FOLLOW:
-			index += 1
+			assigned[kind] = assigned.get(kind, 0) + 1
 		if robot.selected_fruit != kind:
 			robot._on_fruit_selected(kind)
 		var status := "Free harvest"

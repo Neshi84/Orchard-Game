@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="258" height="504" viewBox="0 0 86 168">
+  <defs>
+    <linearGradient id="water">
+      <stop stop-color="#023447"/>
+      <stop offset=".08" stop-color="#00738c"/>
+      <stop offset=".22" stop-color="#11b9cd"/>
+      <stop offset=".45" stop-color="#60eced"/>
+      <stop offset=".68" stop-color="#17c3d4"/>
+      <stop offset=".87" stop-color="#008fae"/>
+      <stop offset="1" stop-color="#023d5c"/>
+    </linearGradient>
+    <linearGradient id="copper" x2="0" y2="1">
+      <stop stop-color="#ffaf3e"/>
+      <stop offset=".27" stop-color="#ffdc85"/>
+      <stop offset=".46" stop-color="#ff9521"/>
+      <stop offset=".76" stop-color="#d7640e"/>
+      <stop offset="1" stop-color="#8d3907"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#00243d" stop-opacity=".72"/>
+      <stop offset=".19" stop-color="#005d77" stop-opacity=".1"/>
+      <stop offset=".7" stop-color="#00c5d5" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#002f48" stop-opacity=".7"/>
+    </linearGradient>
+    <g id="turn" stroke-linejoin="round">
+      <path d="M3 23Q22 18 83 5" fill="none" stroke="#005775" stroke-width="14" opacity=".65"/>
+      <path d="M3 15Q42 12 83 0V10Q44 24 3 25Z" fill="url(#copper)" stroke="#763411" stroke-width="2"/>
+    </g>
+  </defs>
+  <path fill="url(#water)" d="M2 0h82v168H2z"/>
+  <use href="#turn" y="-14"/>
+  <use href="#turn" y="14"/>
+  <use href="#turn" y="42"/>
+  <use href="#turn" y="70"/>
+  <use href="#turn" y="98"/>
+  <use href="#turn" y="126"/>
+  <use href="#turn" y="154"/>
+  <path fill="url(#shade)" d="M2 0h82v168H2z"/>
+  <path fill="#bcfffa" opacity=".45" d="M7 0h3v168H7zm6 0h6v168h-6zm59 0h2v168h-2z"/>
+  <path fill="#b8faff" opacity=".35" d="M4 0h1v168H4zm75 0h3v168h-3z"/>
+  <path fill="#311606" d="M0 0h3v168H0zm83 0h3v168h-3z"/>
+</svg>

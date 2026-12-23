@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="78" viewBox="0 0 32 26">
+  <defs>
+    <linearGradient id="brass" x2="0" y2="1">
+      <stop stop-color="#fff2a4"/>
+      <stop offset=".18" stop-color="#ffbc27"/>
+      <stop offset=".33" stop-color="#ffea79"/>
+      <stop offset=".58" stop-color="#f69b0a"/>
+      <stop offset=".88" stop-color="#b34b06"/>
+      <stop offset="1" stop-color="#ed8411"/>
+    </linearGradient>
+    <linearGradient id="copper" x2="0" y2="1">
+      <stop stop-color="#ffad36"/>
+      <stop offset=".55" stop-color="#ef7712"/>
+      <stop offset=".83" stop-color="#ae3c06"/>
+      <stop offset="1" stop-color="#732604"/>
+    </linearGradient>
+    <linearGradient id="enamel" x2="0" y2="1">
+      <stop stop-color="#ff9062"/>
+      <stop offset=".4" stop-color="#ff3720"/>
+      <stop offset="1" stop-color="#950616"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#401606" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <!-- The brass shoe sits flush against the copper shell. -->
+    <rect x="20" y="10" width="9" height="14" rx="3" fill="url(#brass)"/>
+    <path d="M4 10v3c0 5 3 8 8 8h10v-8H12v-3Z" fill="url(#copper)"/>
+    <path d="M7 14q.9 2 4 2h7" stroke="#ffcf62" stroke-width="1.5" fill="none"/>
+    <rect x="17" y="11" width="6" height="12" rx="2" fill="url(#brass)"/>
+    <path d="M19 13v2m7-3v2" stroke="#fff6be" stroke-width="1.4"/>
+    <!-- Spring cap and rounded rim. -->
+    <path d="M1.5 10q0 5 6.5 5t6.5-5" fill="url(#brass)"/>
+    <ellipse cx="8" cy="10" rx="6.5" ry="3" fill="#ffc231"/>
+    <ellipse cx="8" cy="10" rx="4" ry="1.65" fill="#b9580c" stroke="none"/>
+    <path d="M3.5 9.4q1.2-1.1 3.8-1.1" stroke="#fffad6" stroke-width="1.3"/>
+    <!-- Red enamel butterfly handle with a brass center pin. -->
+    <rect x="19.5" y="5" width="5" height="6" rx="1" fill="url(#brass)"/>
+    <path d="M22 3C19 3 15 0 15 4.5S19 6 22 6s7 3 7-1.5S25 3 22 3Z" fill="url(#enamel)"/>
+    <path d="M17 3.6h1.5m7 0h1.2" stroke="#ffdbad" stroke-width="1.1"/>
+    <circle cx="22" cy="4.5" r="2.2" fill="url(#brass)" stroke-width="1.3"/>
+  </g>
+</svg>

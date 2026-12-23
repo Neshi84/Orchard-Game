@@ -7,6 +7,7 @@ var shop: Control
 var amount := LineEdit.new()
 var status := Label.new()
 var animals := HBoxContainer.new()
+var spawn_pip: Button
 var visits: Dictionary[Button, Timer] = {}
 
 func setup(world: Node2D, controls: VBoxContainer, sapling_shop: Control) -> void:
@@ -30,7 +31,7 @@ func setup(world: Node2D, controls: VBoxContainer, sapling_shop: Control) -> voi
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", theme.get_stylebox("panel", "PopupPanel"))
-	panel.custom_minimum_size.y = 548
+	panel.custom_minimum_size.y = 624
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -70,6 +71,14 @@ func setup(world: Node2D, controls: VBoxContainer, sapling_shop: Control) -> voi
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(status)
 
+	column.add_child(HSeparator.new())
+	spawn_pip = _button("Spawn second Pip", _spawn_pip)
+	spawn_pip.custom_minimum_size.x = 272
+	spawn_pip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	spawn_pip.add_theme_stylebox_override("disabled", theme.get_stylebox("normal", "Button"))
+	spawn_pip.add_theme_color_override("font_disabled_color", theme.get_color("font_color", "Button"))
+	spawn_pip.tooltip_text = "Add a second hummingbird for this session"
+	column.add_child(spawn_pip)
 	column.add_child(HSeparator.new())
 	var prompt := Label.new()
 	prompt.text = "Choose an animal to visit now"
@@ -114,6 +123,9 @@ func open() -> void:
 	get_tree().paused = true
 	amount.text = str(game.gold)
 	status.text = "Current balance is %d gold" % game.gold
+	spawn_pip.disabled = game.pip.has_node("Pip2")
+	spawn_pip.text = "Second Pip active" if spawn_pip.disabled else "Spawn second Pip"
+	spawn_pip.modulate.a = 0.65 if spawn_pip.disabled else 1.0
 	for button in visits:
 		# One-shot visit timers are stopped until the animal leaves.
 		button.disabled = visits[button].is_stopped()
@@ -126,6 +138,18 @@ func open() -> void:
 func dismiss() -> void:
 	hide()
 	get_tree().paused = false
+
+func _spawn_pip() -> void:
+	if game.pip.has_node("Pip2"):
+		return
+	var second := preload("res://scenes/Pip.tscn").instantiate()
+	second.name = "Pip2"
+	# Stack the two rests on the existing post.
+	second.position.y = -145.0
+	game.pip.add_child(second)
+	second.join_team(game.pip)
+	dismiss()
+	game.show_orchard()
 
 func _set_gold(text: String) -> void:
 	var value := text.strip_edges()
