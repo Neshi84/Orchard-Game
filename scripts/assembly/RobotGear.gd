@@ -6,8 +6,10 @@ const ITEMS := {
 	"tracks": {"title": "Caterpillar tracks", "model": "", "price": 10, "effect": "Travel 50% faster."},
 	"vacuum": {"title": "Steam vacuum", "model": "kettle", "price": 15, "effect": "Gather up to 3 nearby fruits per sweep."},
 	"shaker": {"title": "Tree shaker", "model": "rivet", "price": 15, "effect": "Shake ripe fruit loose for Kettle."},
-	"twin": {"title": "Twin-cylinder engine", "model": "", "price": 20, "effect": "Run the arm and tools 30% faster."}
+	"twin": {"title": "Twin-cylinder engine", "model": "", "price": 20, "effect": "Run the arm and tools 30% faster."},
+	"experimental": {"title": "Experimental engine", "model": "", "price": 20, "effect": "Random bursts of triple speed."}
 }
+const ENGINES := ["twin", "experimental"]
 const PAINTS := {
 	"Original": Color.TRANSPARENT, "Cherry": Color("#da3434"), "Lagoon": Color("#19afb1"),
 	"Cobalt": Color("#4673d7"), "Leaf": Color("#75ab32"), "Plum": Color("#a765c5"),
@@ -39,6 +41,13 @@ func price(robot: Node2D, part: String) -> int:
 		return 0
 	return ITEMS[part].price
 
+static func displaced(parts: Array, part: String) -> String:
+	if part in ENGINES:
+		for engine in ENGINES:
+			if engine != part and engine in parts:
+				return engine
+	return ""
+
 func toggle(game, robot: Node2D, part: String) -> bool:
 	if not compatible(robot, part):
 		return false
@@ -52,6 +61,10 @@ func toggle(game, robot: Node2D, part: String) -> bool:
 			spares[part] -= 1
 		elif not game._purchase_upgrade(cost):
 			return false
+		var old := displaced(parts, part)
+		if old:
+			parts.erase(old)
+			spares[old] = spares.get(old, 0) + 1
 		parts.append(part)
 	apply_to(robot)
 	game.request_save()
@@ -74,6 +87,6 @@ func restore(robots: Array, data: Dictionary) -> void:
 		entry.paint = saved.paint if PAINTS.has(saved.get("paint")) else "Original"
 		entry.parts = []
 		for part in saved.get("parts", []):
-			if compatible(robot, part) and part not in entry.parts:
+			if compatible(robot, part) and part not in entry.parts and not displaced(entry.parts, part):
 				entry.parts.append(part)
 		apply_to(robot)

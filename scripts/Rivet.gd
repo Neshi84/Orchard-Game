@@ -53,16 +53,28 @@ func _can_pick(fruit: Fruit) -> bool:
 		and has_room.call(fruit.fruit_kind)
 
 func _physics_process(delta: float) -> void:
-	if _busy:
+	var boost := artwork.boost
+	var has_target := not _busy and _seek(delta)
+	boost.tick(delta, has_target)
+	if not has_target:
 		return
+	var speed := walk_speed * _stride_speed * boost.speed
+	var step := move_toward(global_position.x, _stand_x, speed * delta) - global_position.x
+	if not is_zero_approx(step):
+		global_position.x += step
+		artwork.walk(step * artwork.transform.x.x)
+	elif not boost.launching:
+		_pick()
+
+func _seek(delta: float) -> bool:
 	if not is_instance_valid(_target) or not _can_pick(_target):
 		_search_in -= delta
 		if _search_in > 0.0:
-			return
+			return false
 		_target = _next_fruit()
 		if not _target:
 			_search_in = 0.25
-			return
+			return false
 		var x: float = _target.get_parent().global_position.x if _shaker else _target.global_position.x
 		var facing := 1.0 if x >= global_position.x else -1.0
 		# Stand on the inside of a branch at either end of the world.
@@ -72,13 +84,7 @@ func _physics_process(delta: float) -> void:
 			facing = 1.0
 		artwork.transform = Transform2D(Vector2(facing, 0), Vector2.DOWN, Vector2.ZERO)
 		_stand_x = x - facing * STAND_OFF
-
-	var step := move_toward(global_position.x, _stand_x, walk_speed * _stride_speed * delta) - global_position.x
-	if not is_zero_approx(step):
-		global_position.x += step
-		artwork.walk(step * artwork.transform.x.x)
-		return
-	_pick()
+	return true
 
 func _next_fruit() -> Fruit:
 	# The shared array stays sorted when the player plants new trees.
@@ -102,6 +108,7 @@ func _ripe_fruit(tree) -> Fruit:
 
 func _pick() -> void:
 	_busy = true
+	artwork.working = true
 	_last_tree = _target.get_parent()
 	_shaking = _shaker
 	if _shaking:
@@ -112,6 +119,7 @@ func _pick() -> void:
 	_target = null
 	_shaking = false
 	_busy = false
+	artwork.working = false
 
 func _shake(tree: Node2D) -> void:
 	var trunk := Vector2(tree.global_position.x, global_position.y - 96)

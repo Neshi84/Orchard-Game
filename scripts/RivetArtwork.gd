@@ -23,9 +23,13 @@ const ENAMEL = preload("res://assets/robot_enamel.gdshader")
 
 var tracks := GearArt.new("tracks")
 var engine := GearArt.new("twin")
+var boost := preload("res://scripts/assembly/ExperimentalEngine.gd").new()
 var clamp_head := GearArt.new("shaker")
 var shaker := false
-var rate := 1.0
+var working := false
+var _kick := 0.0
+var rate: float:
+	get: return Gear.TWIN_SPEED if engine.visible and not boost.enabled else 1.0 + boost.power
 
 var claw := REST
 var grip := 0.0
@@ -59,8 +63,10 @@ func _ready() -> void:
 
 func configure(parts: Array, paint: Color) -> void:
 	tracks.visible = "tracks" in parts
-	engine.visible = "twin" in parts
-	rate = Gear.TWIN_SPEED if engine.visible else 1.0
+	boost.equip("experimental" in parts)
+	engine.kind = "experimental" if boost.enabled else "twin"
+	engine.visible = boost.enabled or "twin" in parts
+	engine.queue_redraw()
 	material.set_shader_parameter("enamel", paint)
 
 func walk(distance: float) -> void:
@@ -81,6 +87,7 @@ func _physics_process(delta: float) -> void:
 	var bob := absf(sin(_phase)) * _stride
 	_body = Vector2(2.2 * cos(_phase) * _stride, sin(_time * 3.8) * 1.1 - 4.0 * bob + pressure * 2.0)
 	_basket = _body + Vector2(-62 - 4 * sin(_phase) * _stride, -45 + 3.0 * bob)
+	_engine_pose()
 	steam.position = _body + Vector2(-56, -136)
 	engine.position = _body + Vector2(-50, -116)
 	clamp_head.visible = shaker
@@ -91,6 +98,28 @@ func _physics_process(delta: float) -> void:
 		clamp_head.queue_redraw()
 	queue_redraw()
 	foreground.queue_redraw()
+
+func _engine_pose() -> void:
+	engine.charge = boost.charge
+	var kick := 0.0 if working else boost.power
+	if kick > 0.0:
+		if _kick == 0.0:
+			steam.restart()
+		var wave := TAU * 4.0 * boost.phase
+		_body += Vector2(-8, -3 + 2 * cos(wave)) * kick
+		_basket += Vector2(-11 + 5 * cos(wave), -14 + 17 * sin(wave - 1.2)) * kick
+		claw = REST + Vector2(-11 + 12 * cos(wave), -31 - 54 * sin(wave)) * kick
+		twist = -0.55 * cos(wave) * kick
+		grip = (0.4 + 0.4 * sin(wave + 0.6)) * kick
+		_gaze = claw
+	elif _kick > 0.0:
+		twist = 0.0
+		grip = 0.0
+		# A pick starts its reach from the last position of the swinging arm.
+		if not working:
+			claw = REST
+			_gaze = REST
+	_kick = kick
 
 func _motion() -> Tween:
 	return create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE).set_speed_scale(rate)
@@ -207,16 +236,16 @@ func _draw() -> void:
 	_part(BASKET, _basket, Vector2(54, 44))
 
 func _draw_gauge() -> void:
-	draw_set_transform(_body + Vector2(14, -68), lerpf(-2.6, -0.56, pressure))
+	draw_set_transform(_body + Vector2(14, -68), lerpf(-2.6, -0.56, maxf(pressure, boost.charge)))
 	draw_line(Vector2(-3, 0), Vector2(10.5, 0), INK, 3.0, true)
 	draw_line(Vector2.ZERO, Vector2(10, 0), Color("#d62b14"), 1.6, true)
 	draw_circle(Vector2.ZERO, 3.2, INK, true, -1, true)
 	draw_circle(Vector2.ZERO, 2.0, Color("#ffbe3c"), true, -1, true)
 
 func _draw_head() -> void:
-	var dome := _body + Vector2(0, -125)
+	var dome := _body + Vector2(-9 * _kick, -125)
 	var look := (_gaze - dome).normalized()
-	var tilt := look.y * 0.09
+	var tilt := look.y * 0.09 - 0.21 * _kick
 	_part(HEAD, dome, Vector2(88, 69), tilt)
 	var blink := clampf(absf(_blink_in + 0.07) / 0.07, 0.07, 1.0)
 	for x in [-2.0, 24.0]:

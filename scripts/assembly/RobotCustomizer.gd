@@ -45,10 +45,11 @@ func setup(bench, assignments: Crew) -> void:
 	nickname.text_changed.connect(_renamed)
 	nickname.text_submitted.connect(func(_value): nickname.release_focus())
 	add_child(nickname)
-	_make_row(bench, "tracks", 149)
-	_make_row(bench, "vacuum", 295)
-	_make_row(bench, "shaker", 295)
-	_make_row(bench, "twin", 441)
+	_make_row(bench, "tracks", 142)
+	_make_row(bench, "vacuum", 255)
+	_make_row(bench, "shaker", 255)
+	_make_row(bench, "twin", 368)
+	_make_row(bench, "experimental", 481)
 	_paint_name = bench._label(self, "", Vector2(773, 594), 488, 23)
 	var x := 785
 	for paint in Gear.PAINTS:
@@ -60,7 +61,7 @@ func setup(bench, assignments: Crew) -> void:
 	_hint = bench._label(self, "", Vector2(745, 707), 337, 18)
 	_hint.size.y = 60
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bench._label(self, "Remove a part to share it with another compatible robot. Refitting is free.", Vector2(86, 781), 1188, 18)
+	bench._label(self, "One engine per robot. Swapping returns the old engine to the shared drawer. Refitting is free.", Vector2(86, 781), 1188, 18)
 
 func _box(fill: Color, border: Color, thickness: int) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -74,28 +75,31 @@ func _make_row(bench, part: String, y: float) -> void:
 	var info: Dictionary = Gear.ITEMS[part]
 	var row := Panel.new()
 	row.position = Vector2(761, y)
-	row.size = Vector2(512, 132)
+	row.size = Vector2(512, 106)
 	add_child(row)
 	_rows[part] = row
 	var icon := GearArt.new(part)
-	icon.position = Vector2(63, 63)
+	icon.position = Vector2(63, 52)
 	match part:
 		"tracks": icon.scale = Vector2.ONE * 0.92
-		"vacuum": icon.position = Vector2(20, 48)
+		"vacuum": icon.position = Vector2(20, 37)
 		"shaker":
-			icon.position = Vector2(37, 67)
+			icon.position = Vector2(37, 53)
 			icon.grip = 0.62
 			icon.scale = Vector2.ONE * 1.45
 		"twin": icon.scale = Vector2.ONE * 1.6
+		"experimental":
+			icon.scale = Vector2.ONE * 1.36
+			icon.position.y = 62
 	row.add_child(icon)
-	var title: Label = bench._label(row, info.title, Vector2(122, 10), 382, 24)
+	var title: Label = bench._label(row, info.title, Vector2(122, 4), 382, 23)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var description: Label = bench._label(row, info.effect, Vector2(122, 45), 382, 18)
+	var description: Label = bench._label(row, info.effect, Vector2(122, 33), 382, 18)
 	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var count: Label = bench._label(row, "", Vector2(122, 85), 169, 17)
+	var count: Label = bench._label(row, "", Vector2(122, 68), 169, 17)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_counts[part] = count
-	var action: Button = bench._button(row, "", _toggle.bind(part), Vector2(292, 76), Vector2(203, 43))
+	var action: Button = bench._button(row, "", _toggle.bind(part), Vector2(292, 59), Vector2(203, 39))
 	action.add_theme_font_size_override("font_size", 19)
 	action.mouse_entered.connect(_preview_change.bind(part))
 	action.mouse_exited.connect(_preview_change.bind(""))
@@ -175,17 +179,27 @@ func _preview_change(part: String) -> void:
 		return
 	var data := crew.gear.profile(selected)
 	var parts: Array = data.parts.duplicate()
-	if part and part not in parts and crew.gear.compatible(selected, part):
+	var previewing := part != "" and part not in parts and crew.gear.compatible(selected, part)
+	if previewing:
+		parts.erase(Gear.displaced(parts, part))
 		parts.append(part)
+	if "experimental" in parts and "vacuum" in parts:
+		_hint.text = "Vacuum spin\nUp to %d fruit per burst" % preview.portrait.artwork.boost.MAX_FRUIT
+	elif previewing:
 		_hint.text = "Previewing\n" + Gear.ITEMS[part].title
+	elif "experimental" in parts:
+		_hint.text = "Add a steam vacuum\nto unlock the spin!" if selected.get_meta("model") == "kettle" else "Random bursts\n3× travel speed"
 	elif parts.size() == 3:
 		_hint.text = "Travel speed +50%\nTool speed +30%"
 	else:
 		_hint.text = "Hover over a build button\nto try a part."
+	preview.portrait.artwork.boost.preview = true
 	preview.portrait.configure(parts, Gear.PAINTS[data.paint])
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree() and preview.portrait:
-		var tracks: GearArt = preview.portrait.artwork.tracks
+		var art = preview.portrait.artwork
+		art.boost.tick(delta, true)
+		var tracks: GearArt = art.tracks
 		if tracks.visible:
-			tracks.roll(delta * 43.0)
+			tracks.roll(delta * 43.0 * art.boost.speed)
