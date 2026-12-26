@@ -362,7 +362,7 @@ texture = ExtResource("14_squirrel")
 one_shot = true
 
 [node name="FoxDen" type="Node2D" parent="."]
-position = Vector2(3585, 990)
+position = Vector2(-1170, 990)
 script = ExtResource("35_den")
 
 [node name="Rocks" type="Sprite2D" parent="FoxDen"]

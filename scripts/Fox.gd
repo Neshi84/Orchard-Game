@@ -6,6 +6,7 @@ const AnimalAnimationMesh = preload("res://scripts/AnimalAnimationMesh.gd")
 const SHADE = preload("res://assets/ground_shadow.tres")
 const Rig = preload("res://scripts/FoxRig.gd")
 const SNATCH_OFFSET := Vector2(5.0, 4.0)
+const DOOR_STEP := 86.0
 
 static var _sit_mesh: ArrayMesh
 static var _sleep_mesh: ArrayMesh
@@ -44,7 +45,7 @@ func _ready() -> void:
 func visit(game: Node2D, trip: String, perches: Array[Marker2D]) -> void:
 	_game = game
 	_home = global_position
-	_face(-1)
+	_face(1)
 	await _doorway(true)
 	await _rest(1.15)
 	if not _startled:
@@ -53,12 +54,12 @@ func visit(game: Node2D, trip: String, perches: Array[Marker2D]) -> void:
 			"squirrel": await _chase_squirrel(_pick_tree())
 			_: await _hunt(_pick_tree())
 
-	var doorstep := _home.x - 86.0
+	var doorstep := _home.x + DOOR_STEP
 	if not _startled:
 		await _run_to(doorstep, 525.0)
 	if _startled:
-		_face(1)
-		await _jump_to(Vector2(minf(global_position.x + 102, doorstep), _home.y), 40, 0.32)
+		_face(-1)
+		await _jump_to(Vector2(move_toward(global_position.x, doorstep, 102), _home.y), 40, 0.32)
 		await _run_to(doorstep, 640.0)
 
 	_clickable(false)
@@ -67,7 +68,7 @@ func visit(game: Node2D, trip: String, perches: Array[Marker2D]) -> void:
 	bottle_carry.hide()
 	if not _startled:
 		await _rest(2.5, true)
-	_face(1)
+	_face(-1)
 	await _doorway(false)
 
 func _pick_tree() -> Node2D:
@@ -85,9 +86,9 @@ func _doorway(leaving: bool) -> void:
 	_clickable(leaving)
 
 func _door_pose(amount: float) -> void:
-	global_position = _home + Vector2(-86 * amount, -31 * (1.0 - amount))
+	global_position = _home + Vector2(DOOR_STEP * amount, -31 * (1.0 - amount))
 	scale = Vector2.ONE * lerpf(0.53, 1.0, amount)
-	body.advance(absf(amount - _last_stride) * 86, sin(amount * PI), true)
+	body.advance(absf(amount - _last_stride) * DOOR_STEP, sin(amount * PI), true)
 	_last_stride = amount
 	modulate = Color(0.24, 0.1, 0.05, 0).lerp(Color.WHITE, smoothstep(0, 0.78, amount))
 
@@ -125,10 +126,10 @@ func _fold(value: float) -> void:
 
 func _hunt(tree: Node2D) -> void:
 	var spot := tree.global_position.x + randf_range(-65, 65)
-	await _travel(spot + 208)
+	await _travel(spot - 208)
 	if _startled:
 		return
-	await _run_to(spot + 125, 105.0)
+	await _run_to(spot - 125, 105.0)
 	if not _startled:
 		await _wind_up()
 	if not _startled:
@@ -167,7 +168,7 @@ func _wind_up() -> void:
 
 func _chase_squirrel(tree: Node2D) -> void:
 	var trunk := tree.global_position.x
-	await _travel(trunk + 370)
+	await _travel(maxf(trunk - 370, _home.x + DOOR_STEP))
 	# Let any independent peek finish before borrowing the squirrel sprite.
 	while _game.squirrel.visible and not _startled:
 		await _wait(0.15)
@@ -179,9 +180,9 @@ func _chase_squirrel(tree: Node2D) -> void:
 		_game._schedule_squirrel_peek()
 		return
 	_game.chase_squirrel(tree)
-	await _jump_to(Vector2(trunk + 247, _home.y), 52, 0.35)
+	await _jump_to(Vector2(trunk - 247, _home.y), 52, 0.35)
 	if not _startled:
-		await _run_to(trunk + 74, 445)
+		await _run_to(trunk - 74, 445)
 	if not _startled:
 		await _rest(2.45)
 

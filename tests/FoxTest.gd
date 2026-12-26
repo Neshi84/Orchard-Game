@@ -18,6 +18,11 @@ func _run() -> void:
 	for robot in game._helpers:
 		robot.set_physics_process(false)
 
+	var den_x: float = game.fox_den.global_position.x
+	assert(den_x > game.pigsty.global_position.x and den_x < game.hedgehog_home.global_position.x)
+	game.gold = game.sapling_cost
+	assert(game.planting_error(den_x + 150) == "Too close to the fox den")
+	assert(game.planting_error(-760).is_empty() and game.planting_error(3585).is_empty())
 	var success: bool = await _hunt(game, false) and await _hunt(game, true)
 	game.queue_free()
 	await process_frame
@@ -30,6 +35,8 @@ func _hunt(game, interrupt: bool) -> bool:
 	game._fox_trips.assign(["hunt"])
 	game._on_fox_visit_timeout()
 	var fox: Fox = get_first_node_in_group("fox")
+	var den_x: float = game.fox_den.global_position.x
+	assert(fox.global_position.x == den_x and fox.facing.transform.x.x > 0)
 	var sat := false
 	var stalked := false
 	var pounced := false
@@ -41,11 +48,15 @@ func _hunt(game, interrupt: bool) -> bool:
 		await process_frame
 		if not game.fox_den.away:
 			break
+		assert(fox.global_position.x >= den_x)
 		assert(fox.rest.visible != fox.visual.visible)
 		if fox.rest.visible:
+			assert(is_equal_approx(fox.global_position.x, den_x + Fox.DOOR_STEP))
 			if fox.rest.material.get_shader_parameter("sleeping"):
+				assert(fox.facing.transform.x.x < 0)
 				slept = true
 			else:
+				assert(fox.facing.transform.x.x > 0)
 				sat = true
 		if fox.body.sneak > 0.0 and fox.body.crouch > 0.5 and fox.body.weight > 0.5:
 			stalked = true

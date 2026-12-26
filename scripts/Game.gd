@@ -286,7 +286,7 @@ func planting_error(x: float, sunburst := false) -> String:
 		return "Too close to the edge"
 	if x < pigsty.position.x + 124.0 + TREE_CLEARANCE:
 		return "Too close to the pigsty"
-	if x > fox_den.position.x - 200.0 - TREE_CLEARANCE:
+	if absf(x - fox_den.position.x) < 200.0 + TREE_CLEARANCE:
 		return "Too close to the fox den"
 	if absf(x - hedgehog_home.position.x) < TREE_SPACING:
 		return "Too close to the hedgehog's stump"
@@ -407,17 +407,17 @@ func chase_squirrel(tree: Node2D) -> void:
 	squirrel.texture = preload("res://assets/squirrel_run.png")
 	squirrel.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	squirrel.scale = Vector2.ONE * 0.058
-	squirrel.flip_h = true
+	squirrel.flip_h = false
 	squirrel.rotation = 0
 	squirrel.z_index = 5
 	squirrel.show()
 	var roots := Vector2(tree.global_position.x, 966)
 	var chase := create_tween()
 	chase.tween_method(func(t: float):
-		squirrel.global_position = roots + Vector2(222 * (1.0 - t), -14 * absf(sin(t * PI * 4)))
+		squirrel.global_position = roots + Vector2(-222 * (1.0 - t), -14 * absf(sin(t * PI * 4)))
 		squirrel.rotation = sin(t * TAU * 4) * 0.1
 	, 0.0, 1.0, 0.74)
-	chase.tween_property(squirrel, "rotation", PI / 2.0, 0.12)
+	chase.tween_property(squirrel, "rotation", -PI / 2.0, 0.12)
 	chase.tween_property(squirrel, "global_position", tree.global_position, 0.39)
 	await chase.finished
 	squirrel.texture = original
