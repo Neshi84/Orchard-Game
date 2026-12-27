@@ -9,7 +9,9 @@ const Catalog = preload("res://scripts/assembly/RobotCatalog.gd")
 var inventory := Inventory.new()
 var assembly := Assembly.new(inventory)
 var special := Special.new()
-var path := "user://workshop.cfg"
+const SAVE_PATH := "user://workshop.cfg"
+const VERSIONS := [1, 2, 3, 4]
+var path := SAVE_PATH
 var orchard: Dictionary = {}
 var legacy_gear: Dictionary = {}
 var capture: Callable
@@ -79,11 +81,59 @@ func save() -> bool:
 		push_error("Could not save robot progress (%s)" % error_string(err))
 	return err == OK
 
+# Read-only menu probe. Older saves may contain just the workshop.
+static func can_continue(file: String = SAVE_PATH) -> bool:
+	if not FileAccess.file_exists(file):
+		return false
+	var data := ConfigFile.new()
+	if data.load(file) != OK or data.get_value("workshop", "version", 0) not in VERSIONS:
+		return false
+	for key in ["parts", "built", "special", "legacy_gear"]:
+		if not data.get_value("workshop", key, {}) is Dictionary:
+			return false
+	var parts: Dictionary = data.get_value("workshop", "parts", {})
+	for key in ["cells", "fresh", "mounted", "awarded"]:
+		if not parts.get(key, []) is Array:
+			return false
+	if not parts.get("spares", {}) is Dictionary:
+		return false
+	var built: Dictionary = data.get_value("workshop", "built", {})
+	for count in built.values():
+		if not count is int or count < 0:
+			return false
+	var world = data.get_value("orchard", "state", {})
+	if not world is Dictionary:
+		return false
+	if world.is_empty():
+		return data.has_section_key("workshop", "parts") or data.has_section_key("workshop", "built")
+	if not world.has_all(["gold","stock","deliveries","stars","rare","share","order","offers",
+			"trees","sty","guaranteed","bags","platforms","barrels","station","pip","follow",
+			"jobs","helpers","lanterns","stash","prizes","trips","pickups","camera"]):
+		return false
+	for key in ["stock", "order", "station", "pip", "jobs", "helpers"]:
+		if not world[key] is Dictionary:
+			return false
+	for key in ["trees", "barrels", "offers", "pickups", "trips", "stash", "prizes"]:
+		if not world[key] is Array:
+			return false
+	for tree in world.trees:
+		if not tree is Dictionary or not tree.has_all(["kind","x","rare","young","growth","boost","next","fruit"]):
+			return false
+		if tree.kind not in [&"apple", &"plum", &"pear"] or not tree.fruit is Array:
+			return false
+	for order in world.offers + ([] if world.order.is_empty() else [world.order]):
+		if not order is Dictionary or not order.has_all(["needs","title","bonus","customer","welcome"]):
+			return false
+	for item in world.barrels:
+		if not item is Dictionary or not item.has_all(["amount","kind","state"]):
+			return false
+	return world.gold is int and world.barrels.size() >= 3
+
 func restore() -> void:
 	if path.is_empty() or not FileAccess.file_exists(path):
 		return
 	var data := ConfigFile.new()
-	if data.load(path) != OK or data.get_value("workshop", "version", 0) not in [1, 2, 3, 4]:
+	if data.load(path) != OK or data.get_value("workshop", "version", 0) not in VERSIONS:
 		writable = false
 		push_warning("Unrecognized robot progress file")
 		return

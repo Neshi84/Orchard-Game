@@ -60,6 +60,7 @@ var _camera: CAMERA_SCRIPT
 var _stills: Array = []
 var current_order: Order
 var workshop := Progress.new()
+var fresh_start := false
 var bench := Bench.new()
 var _helpers: Array[Node2D] = []
 var crew := preload("res://scripts/OrchardCrew.gd").new()
@@ -85,7 +86,8 @@ var gold := 0:
 				station.set_available_coins(gold)
 
 func _ready() -> void:
-	workshop.restore()
+	if not fresh_start:
+		workshop.restore()
 	crew.game = self
 	_setup_world_navigation()
 	for kind in varieties:
