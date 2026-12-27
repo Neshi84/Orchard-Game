@@ -33,84 +33,54 @@ func _fill_order(progress: Progress) -> bool:
 
 func _test_collection() -> bool:
 	var progress := Progress.new()
-	progress.path = "" # Never touch the player's save.
+	progress.path = ""
 	var parts := progress.inventory
 	var built := progress.assembly
+	assert(Catalog.MODELS.keys() == ["rivet"])
+	assert(not progress.select_blueprint("kettle") and not built.assemble("kettle"))
+	assert(not parts.receive("kettle/head"))
 	var seen := {}
-	for i in Catalog.all_parts().size():
+	for i in 9:
 		assert(_fill_order(progress))
 		var id := progress.claim_part()
 		assert(id != "" and not seen.has(id))
 		assert(parts.fresh.has(id) and progress.claim_part() == "")
 		seen[id] = true
-		if i % 2 == 0:
+		if id.begins_with("rivet/") and i % 2 == 0:
 			assert(parts.install(id, id))
 		assert(not parts.receive(id))
 		parts.restore(parts.snapshot())
-		assert(parts.owns(id))
+		assert(parts.owns(id) or id in ["attachment/claw", "attachment/bucket"])
+	assert(parts.spares.claw == 1 and parts.spares.bucket == 1 and progress.collection_progress("rivet") == "7/7")
 	assert(_fill_order(progress))
 	assert(progress.claim_part() == "" and progress.special.finished())
-	for id in Catalog.parts("kettle"):
+	for id in Catalog.parts("rivet"):
 		if parts.mounted.has(id):
 			assert(parts.store(id, parts.cells.find("")))
-	assert(not parts.install("kettle/head", "rivet/head"))
-	assert(not parts.install("kettle/left_foot", "kettle/right_foot"))
-	assert(not built.assemble("kettle"))
-	for id in Catalog.parts("kettle"):
-		assert(parts.install(id, id))
-	assert(built.assemble("kettle") and built.built.kettle == 1)
-	assert(not built.assemble("kettle"))
-	assert(Progress.Rewards.eligible(parts) == Catalog.parts("kettle"))
-	assert(progress.claim_part().begins_with("kettle/"))
-	assert(not progress.special.pending)
+	assert(not parts.install("rivet/left_foot", "rivet/right_foot"))
+	assert(not built.assemble("rivet"))
 	for id in Catalog.parts("rivet"):
-		assert(parts.owns(id))
+		assert(parts.install(id, id))
+	assert(built.assemble("rivet") and built.built.rivet == 1)
+	assert(not built.assemble("rivet"))
+	assert(Progress.Rewards.eligible(parts) == Catalog.parts("rivet"))
+	assert(progress.claim_part() != "" and not progress.special.pending)
 	return true
 
 func _test_blueprints() -> bool:
-	for model in Catalog.MODELS:
-		var progress := Progress.new()
-		progress.path = ""
-		var parts := progress.inventory
-		var other := "rivet" if model == "kettle" else "kettle"
-		assert(progress.can_restore_frame())
-		assert(not progress.select_blueprint("unknown"))
-		assert(progress.select_blueprint(model))
-		assert(progress.assembly.installed(model) == 4)
-		assert(progress.missing(model) == 3 and not progress.can_restore_frame())
-		# A loose part from the starter frame cannot roll again.
-		var engine: String = model + "/engine"
-		assert(parts.store(engine, 0))
-		assert(progress.select_blueprint(other) and progress.missing(other) == 7)
+	var progress := Progress.new()
+	progress.path = ""
+	var parts := progress.inventory
+	assert(progress.can_restore_frame() and not progress.select_blueprint("unknown"))
+	assert(parts.receive("rivet/body"))
+	assert(progress.select_blueprint("rivet"))
+	assert(progress.assembly.installed("rivet") == 4 and not parts.cells.has("rivet/body"))
+	assert(progress.missing("rivet") == 3 and not progress.can_restore_frame())
+	assert(parts.store("rivet/engine", 0))
+	for i in 5:
 		assert(_fill_order(progress))
-		var saved := progress.claim_part()
-		assert(saved.begins_with(other + "/"))
-		assert(progress.select_blueprint(model))
-		assert(progress.assembly.installed(model) == 3 and parts.cells[0] == engine)
-		for i in 3:
-			assert(_fill_order(progress))
-			var id := progress.claim_part()
-			assert(id.begins_with(model + "/") and id != engine)
-			assert(progress.missing(model) == 2 - i)
-		assert(progress.collection_progress(model) == "7/7")
-		assert(_fill_order(progress))
-		assert(progress.claim_part() == "" and progress.special.finished())
-		assert(progress.select_blueprint(other))
-		assert(progress.claim_part().begins_with(other + "/") and parts.owns(saved))
-		assert(progress.select_blueprint(model))
-		for id in Catalog.parts(model):
-			if not parts.mounted.has(id):
-				assert(parts.install(id, id))
-		assert(progress.assembly.assemble(model))
-		assert(progress.missing(model) == 7 and not progress.can_restore_frame())
-		assert(_fill_order(progress) and progress.claim_part().begins_with(model + "/"))
-
-	var migrated := Progress.new()
-	migrated.path = ""
-	assert(migrated.inventory.receive("kettle/body"))
-	assert(migrated.inventory.receive("rivet/head"))
-	assert(migrated.select_blueprint("kettle"))
-	assert(migrated.inventory.mounted.has("kettle/body"))
-	assert(not migrated.inventory.cells.has("kettle/body"))
-	assert(migrated.inventory.owns("rivet/head"))
+		assert(progress.claim_part() != "rivet/engine")
+	assert(progress.collection_progress("rivet") == "7/7")
+	assert(parts.spares.claw == 1 and parts.spares.bucket == 1 and not progress.has_reward())
+	assert(parts.cells[0] == "rivet/engine")
 	return true

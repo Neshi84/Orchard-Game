@@ -2,7 +2,6 @@ extends RefCounted
 
 ## Work assignments are keyed by model and build number, independent of spawn order.
 const FRUITS = preload("res://scripts/OrchardOrder.gd").FRUITS
-const Fruit = preload("res://scripts/Fruit.gd")
 const ICONS = preload("res://scripts/FruitLabel.gd").FRUIT_TEXTURES
 const AREAS := ["All areas", "Left orchard", "Middle orchard", "Right orchard"]
 const MODES := ["Follow order", "Free harvest", "Apple", "Plum", "Pear"]
@@ -104,13 +103,11 @@ func _tasks() -> Array:
 	return work
 
 func _can_harvest_now(robot, kind: StringName) -> bool:
-	var ground: bool = robot.get_meta("model") == "kettle"
 	for tree in game.trees:
 		if tree.get_meta("variety") != kind or not covers(tree, robot):
 			continue
 		for fruit in tree.active_fruits:
-			var ready: bool = fruit.is_on_ground() if ground else fruit.state == Fruit.State.RIPE
-			if ready and not game._claimed_by_other(fruit, robot):
+			if robot.task.accepts(fruit) and not game._claimed_by_other(fruit, robot):
 				return true
 	return false
 
@@ -167,15 +164,15 @@ func refresh() -> void:
 		if total == 0 and not missing.is_empty():
 			detail = "Need " + ", ".join(missing)
 		game.order_scroll.show_progress(detail)
-	# Count each model separately. The first picker and collector share
+	# Count each capability separately. The first picker and collector share
 	# a priority, while additional pairs can cover another variety.
 	var assignments := {}
 	for robot in game._helpers:
 		var entry := job(robot)
-		var model: String = robot.get_meta("model")
-		if not assignments.has(model):
-			assignments[model] = {}
-		var assigned: Dictionary = assignments[model]
+		var role: String = robot.capabilities()[0]
+		if not assignments.has(role):
+			assignments[role] = {}
+		var assigned: Dictionary = assignments[role]
 		var kind := _pick(robot, tasks, assigned)
 		if entry.mode == FOLLOW:
 			assigned[kind] = assigned.get(kind, 0) + 1
@@ -191,7 +188,7 @@ func refresh() -> void:
 			elif entry.mode == FOLLOW and kind not in tasks:
 				status = "Finishing %s" % kind
 			elif is_instance_valid(robot._target):
-				status = "Picking %s" % kind
+				status = "%s %s" % [robot.task.action, kind]
 			else:
 				status = "Waiting for %s" % kind
 			if entry.mode >= APPLE:
@@ -206,6 +203,6 @@ func refresh() -> void:
 		var label: Label = badge.get_node("Status")
 		label.text = status
 		badge.reset_size()
-		badge.position = Vector2(-badge.size.x * 0.5, -193)
+		badge.position = Vector2(-badge.size.x * 0.5, robot.get_node("ClickArea").offset_top - 38)
 		badge.visible = entry.mode >= APPLE or status.begins_with("Finishing") or status.begins_with("No ") or robot.get_node("ClickArea").get_global_rect().has_point(robot.get_global_mouse_position())
 		robot.get_node("ClickArea").tooltip_text = "%s  •  %s\nClick to manage" % [gear.display_name(robot), status]

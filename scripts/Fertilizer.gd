@@ -121,7 +121,7 @@ func _notification(what: int) -> void:
 
 func _process(_delta: float) -> void:
 	for i in range(_boosted.size()-1, -1, -1):
-		if _boosted[i].fertilizer_left <= 0.0:
+		if not is_instance_valid(_boosted[i]) or _boosted[i].fertilizer_left <= 0.0:
 			_boosted.remove_at(i)
 			_refresh()
 	queue_redraw()

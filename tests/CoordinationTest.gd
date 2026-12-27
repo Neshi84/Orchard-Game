@@ -73,16 +73,20 @@ func _test_routing() -> bool:
 func _test_crew() -> bool:
 	var k = game.robot_helper
 	var r = game.get_node("Rivet")
+	game.gold = 15
+	assert(game.crew.gear.toggle(game, r, "claw"))
 	game.current_order = Order.new("Market", {&"apple": 2, &"pear": 1}, 0)
 	for i in 4:
 		game.barrels[2].add_fruit(&"pear", null)
 	game.crew.refresh()
 	assert(k.selected_fruit == &"pear" and r.selected_fruit == &"pear")
-	game._spawn_helper("kettle")
 	game._spawn_helper("rivet")
+	game._spawn_helper("rivet")
+	assert(game.workshop.inventory.receive("attachment/claw"))
+	assert(game.crew.gear.toggle(game, game._helpers[3], "claw"))
 	game.crew.refresh()
 	assert(game._helpers[2].selected_fruit == &"apple" and game._helpers[3].selected_fruit == &"apple")
-	# With only apples on the ground, Kettle can work while Rivet handles the pear.
+	# With only apples on the ground, the collector can work while the picker handles the pear.
 	var apple = game.varieties.apple
 	apple._spawn_fruit_at(Vector2(170, 968), null, {"state": Fruit.State.FRESH_ON_GROUND, "angle": 0, "left": 10.0})
 	game.crew.refresh()
@@ -103,6 +107,8 @@ func _test_crew() -> bool:
 	return k.selected_fruit == &"" and r.selected_fruit == &"plum" and not game.crew.covers(pear, r)
 
 func _test_automatic_handoff() -> bool:
+	game.gold = 15
+	assert(game.crew.gear.toggle(game, game.get_node("Rivet"), "claw"))
 	# Both robots can help with pears, even though apples are listed first.
 	game.current_order = Order.new("Market", {&"apple": 2, &"pear": 1}, 0)
 	var pear = game.varieties.pear

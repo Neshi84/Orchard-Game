@@ -55,7 +55,7 @@ func _get_drag_data(_point: Vector2) -> Variant:
 	preview.position = -preview.size / 2
 	holder.add_child(preview)
 	set_drag_preview(holder)
-	return {"inventory": inventory, "part": part}
+	return {"inventory": inventory, "part": part, "source": cell}
 
 func _can_drop_data(_point: Vector2, data: Variant) -> bool:
 	if locked or not data is Dictionary or data.get("inventory") != inventory:
@@ -65,15 +65,15 @@ func _can_drop_data(_point: Vector2, data: Variant) -> bool:
 		return false
 	if socket:
 		return id == socket and not part
-	return not part or not inventory.mounted.has(id)
+	return not part or data.get("source", -1) >= 0
 
 func _drop_data(point: Vector2, data: Variant) -> void:
 	if not _can_drop_data(point, data):
 		return
 	if socket:
-		inventory.install(data.part, socket)
+		inventory.install(data.part, socket, data.source)
 	else:
-		inventory.store(data.part, cell)
+		inventory.store(data.part, cell, data.source)
 
 func _gui_input(event: InputEvent) -> void:
 	if not locked and part and event is InputEventMouseButton and event.double_click and event.button_index == MOUSE_BUTTON_LEFT:
@@ -81,7 +81,7 @@ func _gui_input(event: InputEvent) -> void:
 		if socket:
 			inventory.store(part, inventory.cells.find(""))
 		elif part.get_slice("/", 0) == active_model:
-			inventory.install(part, part)
+			inventory.install(part, part, cell)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_BEGIN or what == NOTIFICATION_DRAG_END:
@@ -113,10 +113,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(0,99), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, GOLD if part else CYAN)
 	elif part:
 		var model := part.get_slice("/",0)
-		var label: String = Catalog.MODELS[model].name
-		var side := part.get_slice("/",1).get_slice("_",0)
-		if side in ["left", "right"]:
-			label += " · " + side.left(1).to_upper()
+		var label := "Engine" if part.ends_with("/engine") else Catalog.part_name(part)
 		draw_string(font, Vector2(0,100), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Catalog.MODELS[model].accent)
 		if new_part:
 			draw_rect(Rect2(6,5,39,15), GOLD)

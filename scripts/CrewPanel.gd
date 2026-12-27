@@ -7,7 +7,8 @@ var crew: Crew
 var selected: Node2D
 var _name := Label.new()
 var _status := Label.new()
-var _face := Art.new()
+var _face := Control.new()
+var _head := preload("res://scripts/robots/RivetHead.gd").new()
 var _modes: Array[Button] = []
 var _areas: Array[Button] = []
 var _follow := CheckButton.new()
@@ -24,7 +25,7 @@ func setup(assignments: Crew, controls: VBoxContainer) -> void:
 	var launcher := _button(controls, "Manage crew", open, 234)
 	launcher.theme = theme
 	launcher.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	launcher.icon = preload("res://assets/robot_helper_kettle.png")
+	launcher.icon = Art.gear()
 	launcher.add_theme_constant_override("icon_max_width", 35)
 	var center := CenterContainer.new()
 	add_child(center)
@@ -48,6 +49,9 @@ func setup(assignments: Crew, controls: VBoxContainer) -> void:
 	_button(row, "‹   Prev", _cycle.bind(-1), 122)
 	row.add_child(_face)
 	_face.custom_minimum_size = Vector2(145, 108)
+	_head.position = Vector2(72, 60)
+	_head.scale = Vector2.ONE * 1.08
+	_face.add_child(_head)
 	var card := VBoxContainer.new()
 	card.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.custom_minimum_size.x = 340
@@ -125,12 +129,18 @@ func _all(enabled: bool) -> void:
 	crew.game.order_scroll.follow.set_pressed_no_signal(enabled)
 	_refresh()
 
+func _process(delta: float) -> void:
+	if visible:
+		_head.animate(delta, Vector2.RIGHT, 1.0, false, false)
+
 func _refresh() -> void:
 	var job := crew.job(selected)
 	_name.text = crew.gear.display_name(selected)
 	_name.tooltip_text = selected.get_meta("crew_id")
-	_face.part = selected.get_meta("model") + "/head"
-	_status.text = selected.get_node("TaskBadge/Status").text
+	_head.style = crew.gear.profile(selected).head
+	_head.phase = selected.artwork.head.phase
+	_head.queue_redraw()
+	_status.text = "%s\n%s" % [crew.gear.tool_name(selected), selected.get_node("TaskBadge/Status").text]
 	_follow.set_pressed_no_signal(crew.following)
 	_highlight(_modes, job.mode)
 	_highlight(_areas, job.area)

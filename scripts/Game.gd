@@ -10,6 +10,7 @@ extends Node2D
 @export_range(1, 99) var platform_cost := 5
 @export_range(1, 99) var barrel_cost := 5
 @export_range(1, 99) var sapling_cost := 5
+@export_range(1, 99) var tree_sale_price := 3
 
 const SaplingShop = preload("res://scripts/SaplingShop.gd")
 # Neighboring canopies can overlap. Keep the full canopy clear of structures.
@@ -96,12 +97,15 @@ func _ready() -> void:
 		_connect_barrel(barrel)
 	buy_button.pressed.connect(_buy_barrel_upgrade)
 	_update_barrel_shop()
-	_register_helper(robot_helper, "kettle")
+	crew.gear.inventory = workshop.inventory
+	_register_helper(robot_helper, "rivet")
 	_register_helper($Rivet, "rivet")
 	workshop.assembly.completed.connect(_spawn_helper)
 	for model in workshop.assembly.built:
 		for i in workshop.assembly.built[model]:
 			_spawn_helper(model)
+	if not workshop.legacy_gear.is_empty():
+		crew.gear.restore(_helpers, workshop.legacy_gear)
 	still.bottle_crate = bottle_crate
 	_stills.append(still)
 	still.purchase_upgrade = _purchase_upgrade
@@ -188,15 +192,13 @@ func _register_helper(robot: Node2D, model: String) -> void:
 	_helpers.append(robot)
 	crew.register(robot, model)
 	robot.get_node("FruitPicker").manage = crew_panel.open.bind(robot)
-	if Catalog.MODELS[model].role == "ground":
-		robot.find_fruit = _find_robot_fruit.bind(robot)
-		robot.can_collect = _can_robot_collect.bind(robot)
-	else:
-		robot.trees = trees
-		robot.covers_tree = crew.covers.bind(robot)
-		robot.has_room = _has_room_for
-		robot.world_bounds = Vector2(_camera.world_left, _camera.world_right)
-		robot.claimed = _claimed_by_other.bind(robot)
+	robot.find_fruit = _find_robot_fruit.bind(robot)
+	robot.can_collect = _can_robot_collect.bind(robot)
+	robot.trees = trees
+	robot.covers_tree = crew.covers.bind(robot)
+	robot.has_room = _has_room_for
+	robot.world_bounds = Vector2(_camera.world_left, _camera.world_right)
+	robot.claimed = _claimed_by_other.bind(robot)
 
 func _spawn_helper(model: String) -> void:
 	var robot: Node2D = Catalog.MODELS[model].scene.instantiate()
@@ -307,6 +309,31 @@ func plant_tree(kind: StringName, x: float, sunburst := false) -> bool:
 		gold -= sapling_cost
 	_add_tree(kind, x, sunburst, kind)
 	request_save()
+	return true
+
+func tree_sale_error(tree: Node2D) -> String:
+	if not is_instance_valid(tree) or not trees.has(tree):
+		return "Choose a planted tree"
+	if tree in varieties.values():
+		return "Starter trees stay in the orchard"
+	for robot in _helpers:
+		if robot._busy and robot._last_tree == tree:
+			return "Rivet is harvesting here. Resume play and try again."
+	return ""
+
+func sell_tree(tree: Node2D) -> bool:
+	if not tree_sale_error(tree).is_empty():
+		return false
+	# The crew and visiting animals hold references to this sorted array.
+	trees.erase(tree)
+	for robot in _helpers:
+		if is_instance_valid(robot._target) and robot._target.get_parent() == tree:
+			robot._target = null
+		if robot._last_tree == tree:
+			robot._last_tree = null
+	tree.queue_free()
+	gold += tree_sale_price
+	crew.refresh()
 	return true
 
 func _add_tree(kind: StringName, x: float, sunburst: bool, young: StringName) -> Node2D:
@@ -424,7 +451,11 @@ func chase_squirrel(tree: Node2D) -> void:
 	squirrel.scale = original_scale
 	squirrel.flip_h = false
 	squirrel.z_index = 0
-	_peek_from_tree(tree)
+	if is_instance_valid(tree):
+		_peek_from_tree(tree)
+	else:
+		squirrel.hide()
+		_schedule_squirrel_peek()
 
 func _peek_from_tree(tree: Node2D) -> void:
 	var perch: Marker2D = tree.get_node("SquirrelPerch")
@@ -607,27 +638,25 @@ func _update_special() -> void:
 	special_scroll.follow.disabled = special.finished()
 	special_scroll.follow.add_theme_color_override("font_disabled_color", Color("#6c421c"))
 	special_scroll.follow.text = "Fruit collected" if special.finished() else "Collect fruit"
-	var status := "Prof. Cog  •  Sharing fruit"
-	if workshop.blueprint:
-		status = "%s  •  %s owned" % [Catalog.MODELS[workshop.blueprint].name, workshop.collection_progress(workshop.blueprint)]
-	elif workshop.can_restore_frame():
-		status = "Choose at robot bench"
+	var status := "Rivet  •  %s owned" % workshop.collection_progress(workshop.blueprint)
+	if workshop.can_restore_frame():
+		status = "Restore a Rivet frame"
 	if not special.accepted:
 		status = "Collection paused"
 	if special.queued:
 		status += "  +%d" % special.queued
 	special_scroll.show_progress(status)
-	special_scroll.action.tooltip_text = Order.PEOPLE[Order.Customer.ENGINEER][1]
+	special_scroll.action.tooltip_text = special.pending.perk()
 	special_scroll.action.disabled = not special.finished()
 	if special.finished():
 		if workshop.can_restore_frame():
-			special_scroll.action.text = "Pick robot"
-			special_scroll.action.tooltip_text = "Choose your first frame, then collect a matching part"
-		elif workshop.missing(workshop.blueprint) == 0:
+			special_scroll.action.text = "Restore Rivet"
+			special_scroll.action.tooltip_text = "Restore the first frame and collect a workshop reward"
+		elif not workshop.has_reward():
 			special_scroll.action.text = "Open bench"
-			special_scroll.action.tooltip_text = "Assemble the complete set or track another blueprint. Your reward will wait."
+			special_scroll.action.tooltip_text = "Assemble Rivet to start another set. Your reward will wait."
 		else:
-			special_scroll.action.text = "Claim part"
+			special_scroll.action.text = "Claim reward"
 
 func _after_bench() -> void:
 	crew.refresh()

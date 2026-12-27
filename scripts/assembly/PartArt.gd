@@ -1,17 +1,12 @@
 extends Control
 
-## Draw from the original atlas and kettle portrait so parts match the helpers.
 const Rivet = preload("res://scripts/RivetArtwork.gd")
+const Attachments = preload("res://scripts/assembly/AttachmentCatalog.gd")
+
 const KETTLE = preload("res://assets/robot_helper_kettle.png")
-# Texture-space cut lines follow the seams of the kettle's articulated pieces.
 const CUTS := {
-	"head": [380,0, 950,0, 950,398, 906,432, 800,457, 635,467, 492,449, 389,422, 389,338, 411,282, 447,178, 380,126],
-	"body": [295,673, 339,668, 402,628, 426,555, 407,494, 362,467, 378,408, 506,448, 670,460, 839,444, 939,408, 980,478, 987,560, 1020,683, 1000,868, 866,956, 766,1004, 651,1028, 499,1004, 353,915, 300,875],
-	"left_hand": [1,625, 212,604, 263,574, 297,576, 326,602, 326,630, 286,690, 287,734, 301,805, 289,938, 1,938],
+	"left_hand": [1,625, 183,627, 225,585, 228,540, 252,492, 287,464, 333,456, 377,470, 405,501, 423,548, 422,590, 403,630, 371,656, 332,668, 301,665, 282,684, 290,735, 301,805, 289,938, 1,938],
 	"right_hand": [999,631, 1040,584, 1130,610, 1285,624, 1285,900, 1021,900, 1021,718, 1002,676],
-	"left_foot": [280,975, 409,975, 422,964, 469,987, 527,1006, 568,1059, 586,1101, 586,1193, 280,1193],
-	"right_foot": [666,1043, 721,1022, 754,1014, 803,994, 862,966, 915,977, 1003,1065, 1003,1190, 666,1190],
-	"engine": [195,127, 451,127, 438,222, 413,249, 407,294, 392,343, 386,412, 325,431, 252,431]
 }
 
 var part := "":
@@ -35,12 +30,14 @@ func _draw() -> void:
 	var slot := part.get_slice("/", 1)
 	var factor := minf(size.x, size.y) / 100.0
 	draw_set_transform(size / 2, 0, Vector2.ONE * factor)
-	if part.begins_with("kettle/"):
-		_kettle(slot)
+	if Attachments.is_reward(part):
+		var region: Rect2 = Attachments.ITEMS[slot].icon
+		var fit := region.size * (96.0 / maxf(region.size.x, region.size.y))
+		draw_texture_rect_region(Rivet.PARTS, Rect2(-fit * 0.5, fit), region)
 	else:
 		_rivet(slot)
 
-func _kettle(slot: String) -> void:
+func _ground_arm(slot: String) -> void:
 	var points := PackedVector2Array()
 	var uv := PackedVector2Array()
 	var coords: Array = CUTS[slot]
@@ -54,8 +51,6 @@ func _kettle(slot: String) -> void:
 	for i in points.size():
 		points[i] = (points[i] - bounds.get_center()) * fit
 	draw_colored_polygon(points, Color.WHITE, uv, KETTLE)
-	if slot == "engine":
-		draw_texture_rect_region(Rivet.PARTS, Rect2(-10, 0, 48, 48), Rivet.GEAR)
 
 func _rivet(slot: String) -> void:
 	match slot:
@@ -70,11 +65,8 @@ func _rivet(slot: String) -> void:
 			draw_texture_rect_region(Rivet.PARTS, Rect2(-49,-43,98,86), Rivet.BOILER)
 			draw_line(Vector2(12,3), Vector2(24,-12), Rivet.INK, 3, true)
 			draw_circle(Vector2(14,0), 3, Color.GOLD)
-		"left_hand":
-			draw_texture_rect_region(Rivet.PARTS, Rect2(-44,-35,88,71), Rivet.BASKET)
-		"right_hand":
-			draw_texture_rect_region(Rivet.PARTS, Rect2(-50,-13,50,26), Rect2(1182,565,200,180))
-			draw_texture_rect_region(Rivet.PARTS, Rect2(-22,-38,72,76), Rect2(1638,521,243,263))
+		"left_hand", "right_hand":
+			_ground_arm(slot)
 		"left_foot", "right_foot":
 			var width := -90 if slot == "left_foot" else 90
 			draw_texture_rect_region(Rivet.PARTS, Rect2(-45,-38,width,76), Rivet.BOOT)

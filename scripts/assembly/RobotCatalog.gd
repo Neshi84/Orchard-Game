@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Attachments = preload("res://scripts/assembly/AttachmentCatalog.gd")
+
 # Slot centers in blueprint coordinates. A model can provide its own recipe.
 const STANDARD := {
 	"head": Vector2(318, 84), "body": Vector2(318, 238),
@@ -9,11 +11,8 @@ const STANDARD := {
 }
 const FRAME := ["body", "engine", "left_foot", "right_foot"]
 const MODELS := {
-	"kettle": {"name": "Kettle", "scene": preload("res://scenes/RobotHelper.tscn"),
-		"role": "ground", "job": "Gathers fallen fruit", "frame": FRAME,
-		"recipe": STANDARD, "accent": Color("#ffb652")},
 	"rivet": {"name": "Rivet", "scene": preload("res://scenes/Rivet.tscn"),
-		"role": "tree", "job": "Picks ripe fruit from trees", "frame": FRAME,
+		"job": "Starts with two ground claws", "frame": FRAME,
 		"recipe": STANDARD, "accent": Color("#ff7762")}
 }
 
@@ -37,8 +36,10 @@ static func frame(model: String) -> Array[String]:
 	return result
 
 static func part_name(id: String) -> String:
-	var part := id.get_slice("/", 1)
+	var part := id.get_slice("/", 1).replace("_hand", "_arm").replace("_foot", "_leg")
 	return "Small steam engine" if part == "engine" else part.replace("_", " ").capitalize()
 
 static func describe(id: String) -> String:
+	if Attachments.is_reward(id):
+		return Attachments.ITEMS[id.get_slice("/", 1)].title
 	return "%s · %s" % [MODELS[id.get_slice("/", 0)].name, part_name(id)]

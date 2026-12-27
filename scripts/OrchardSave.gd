@@ -84,6 +84,7 @@ static func restore(game, saved: Dictionary) -> void:
 		var id: String = robot.get_meta("crew_id")
 		if saved.jobs.has(id):
 			game.crew.jobs[id] = saved.jobs[id]
+		if saved.helpers.has(id):
 			robot.position.x = saved.helpers[id]
 	game.fox_den.lanterns = saved.lanterns
 	game.fox_den.stash.assign(saved.stash)

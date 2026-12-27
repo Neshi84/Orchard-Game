@@ -16,8 +16,10 @@ var clock := 0.0
 var charge := 0.0
 var grip := 0.0
 var suction := 0.0
-var depth := 0.0
-var mouth := Vector2(50, 26)
+var mouth: Vector2:
+	get:
+		# Gameplay and the drawn intake must agree even in a headless game.
+		return Vector2(57 + 12 * suction, 31 + 22 * suction + 2 * sin(clock * 4))
 
 func _init(item: String) -> void:
 	kind = item
@@ -140,17 +142,11 @@ func _coil() -> void:
 func _hose() -> void:
 	# The last section of the hose follows the bell as it dips and inhales.
 	var angle := 0.67 + 0.28 * suction + 0.04 * sin(clock * 4)
-	mouth = Vector2(49 + 4 * suction, 28 + 13 * suction + 2 * sin(clock * 4))
-	# Foreshorten the hose, keeping the bell round when it faces the player.
-	var reach := sqrt(maxf(0.0, 1.0 - depth * depth))
-	mouth.x *= reach
-	mouth.y += 12 * depth
-	angle = Vector2(cos(angle) * reach, sin(angle)).angle()
 	var end := mouth - Vector2.from_angle(angle) * 25.0
 	var points := PackedVector2Array()
-	var bend := Vector2(13 * reach, lerpf(4.0, -14.0, reach))
+	var bend := Vector2(22, -17)
 	for i in 13:
-		points.append(Vector2.ZERO.bezier_interpolate(bend, end - Vector2(11 * reach,9), end, i / 12.0))
+		points.append(Vector2.ZERO.bezier_interpolate(bend, end - Vector2(11,9), end, i / 12.0))
 	draw_polyline(points, INK, 15.0, true)
 	draw_polyline(points, Color("#746367"), 11.0, true)
 	for i in range(1, 12, 2):
@@ -158,6 +154,7 @@ func _hose() -> void:
 		draw_rect(Rect2(-1.6,-6,3.2,12), DARK)
 		draw_rect(Rect2(-1,-5,1.6,4), Color("#e9be82"))
 	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect_region(ATLAS, Rect2(-14, -14, 28, 28), GEAR)
 	_pin(Vector2.ZERO, 7.4)
 	draw_set_transform(end, angle)
 	draw_colored_polygon(PackedVector2Array([Vector2(-4, -7), Vector2(5, -9), Vector2(24, -20), Vector2(24, 20), Vector2(5, 9), Vector2(-4, 7)]), INK)
@@ -166,7 +163,7 @@ func _hose() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(2, -4), Vector2(22, -14), Vector2(22, -8), Vector2(2, -1)]), LIGHT)
 	draw_set_transform(end, angle - PI/2)
 	_collar(0, 10)
-	draw_set_transform(mouth, angle, Vector2(0.45 + 0.49 * maxf(0.0, depth),1))
+	draw_set_transform(mouth, angle, Vector2(0.45,1))
 	for rim in [[22,INK], [20,GOLD], [17,LIGHT], [15,DARK], [12,INK]]:
 		draw_circle(Vector2.ZERO, rim[0], rim[1], true, -1, true)
 	if suction > 0.0:

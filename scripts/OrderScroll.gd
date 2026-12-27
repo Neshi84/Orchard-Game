@@ -142,7 +142,7 @@ func display(value: Order, stock: Dictionary[StringName, int]) -> void:
 		follow.text = "Collect fruit" if order.special else "Follow order"
 		follow.tooltip_text = "Share fruit with the workshop" if order.special else "Set unpinned helpers to follow this order"
 	action.tooltip_text = order.perk()
-	_price.text = "1 robot part" if order.special else "%d gold" % order.reward
+	_price.text = "1 reward" if order.special else "%d gold" % order.reward
 	_prize_icon.texture = preload("res://scripts/assembly/PartArt.gd").gear() if order.special else COIN
 	set_process(order.special)
 	queue_redraw()
@@ -184,8 +184,8 @@ func update_stock(stock: Dictionary[StringName, int]) -> void:
 		return
 	var packed := order.packed(stock)
 	action.disabled = packed < order.quantity
-	action.text = "Claim part" if order.special else "Ship order"
-	var ready_text := "Part ready!" if order.special else "Ready to ship!"
+	action.text = "Claim reward" if order.special else "Ship order"
+	var ready_text := "Reward ready!" if order.special else "Ready to ship!"
 	_compact.text = "%s   %d/%d" % [order.title, packed, order.quantity] if action.disabled else ready_text
 	_compact.add_theme_color_override("font_color", INK if action.disabled else GREEN)
 

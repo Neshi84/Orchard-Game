@@ -9,10 +9,17 @@ const Art = preload("res://scripts/assembly/PartArt.gd")
 const Slot = preload("res://scripts/assembly/PartSlot.gd")
 const Blueprint = preload("res://scripts/assembly/Blueprint.gd")
 
+# Both pages share the same content area. Allow extra space for the curved
+# copper corners without scaling the controls or the robot portraits.
+const PAGE_SIZE := Vector2(1360, 870)
+const PAGE_MARGIN := Vector2(64, 40)
+const HEADER_INSET := Vector2(90, 76)
+
+var _rim := ShaderMaterial.new()
 var state: Progress
 var blueprint := Blueprint.new()
 var cells: Array[Slot] = []
-var tabs := {}
+var _blueprint_title: Label
 var assemble_button: Button
 var launcher: Button
 var _workshop: Panel
@@ -24,12 +31,14 @@ var _progress: Label
 var _instruction: Label
 var _built: Label
 var _done: Button
+var _close: Button
 var _busy := false
-var _model := "kettle"
+var _model := "rivet"
 var _restoration: Panel
 var _choose_buttons := {}
 var _claim_on_choice := false
-var _track: Button
+var _drawer: Button
+var _reward_open: Button
 var _reward_note: Label
 var customizer := preload("res://scripts/assembly/RobotCustomizer.gd").new()
 var _custom_panel: Panel
@@ -50,17 +59,25 @@ func setup(progress: Progress, controls: VBoxContainer, crew) -> void:
 	launcher.add_theme_constant_override("icon_max_width", 37)
 	launcher.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	launcher.focus_mode = Control.FOCUS_NONE
+	_rim.shader = preload("res://assets/workshop_frame.gdshader")
 	_make_bench()
-	_custom_panel = _panel(_workshop.size)
+	_custom_panel = _panel(PAGE_SIZE, PAGE_MARGIN)
 	_custom_panel.add_child(customizer)
 	customizer.setup(self, crew)
+	_close_button(_custom_panel, HEADER_INSET)
 	_make_reward()
 	state.inventory.changed.connect(_refresh)
 	_refresh()
 
-func _panel(dim: Vector2) -> Panel:
+func _panel(dim: Vector2, margin: Vector2) -> Panel:
 	var panel := Panel.new()
-	panel.add_theme_stylebox_override("panel", theme.get_stylebox("panel", "PopupPanel"))
+	panel.material = _rim
+	var frame := theme.get_stylebox("panel", "PopupPanel").duplicate() as StyleBoxTexture
+	frame.expand_margin_left = margin.x
+	frame.expand_margin_right = margin.x
+	frame.expand_margin_top = margin.y
+	frame.expand_margin_bottom = margin.y
+	panel.add_theme_stylebox_override("panel", frame)
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.size = dim
@@ -92,19 +109,41 @@ func _button(parent: Control, caption: String, callback: Callable, pos: Vector2,
 	parent.add_child(button)
 	return button
 
+func _close_button(panel: Panel, inset: Vector2) -> Button:
+	var dim := Vector2(50,50)
+	var at := Vector2(panel.size.x - inset.x - dim.x, inset.y)
+	var button := _button(panel, "×", dismiss, at, dim)
+	button.name = "Close"
+	button.tooltip_text = "Close (Esc)"
+	button.accessibility_name = "Close workshop"
+	button.add_theme_font_size_override("font_size", 33)
+	var colors := {"normal": "#a7371e", "hover": "#cc4824", "pressed": "#792415", "disabled": "#84563a"}
+	for mode in colors:
+		var cap := StyleBoxFlat.new()
+		cap.bg_color = Color(colors[mode])
+		cap.set_corner_radius_all(25)
+		cap.set_border_width_all(3)
+		cap.border_color = Color("#f4b951")
+		cap.shadow_color = Color("#602807")
+		cap.shadow_offset = Vector2(0, 1)
+		cap.shadow_size = 2
+		button.add_theme_stylebox_override(mode, cap)
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.set_corner_radius_all(25)
+	focus.set_border_width_all(3)
+	focus.border_color = Color("#fff7c9")
+	button.add_theme_stylebox_override("focus", focus)
+	return button
+
 func _make_bench() -> void:
-	_workshop = _panel(Vector2(1360,870))
-	var tab := _button(_workshop, "Assembly", func(): pass, Vector2(90,76), Vector2(310,50))
+	_workshop = _panel(PAGE_SIZE, PAGE_MARGIN)
+	var tab := _button(_workshop, "Assembly", func(): pass, HEADER_INSET, Vector2(310,50))
 	tab.disabled = true
 	tab.modulate = Color("#ffda83")
 	_custom_tab = _button(_workshop, "Customize", customize, Vector2(412,76), Vector2(314,50))
 	_label(_workshop, "Parts inventory", Vector2(792,77), 480, 37)
-	var x := 90
-	for model in Catalog.MODELS:
-		var width := (636.0 - 12 * (Catalog.MODELS.size()-1)) / Catalog.MODELS.size()
-		var button := _button(_workshop, Catalog.MODELS[model].name, _select.bind(model), Vector2(x,142), Vector2(width,50))
-		tabs[model] = button
-		x += int(width) + 12
+	_blueprint_title = _label(_workshop, "", Vector2(90,148), 636, 30)
 	_workshop.add_child(blueprint)
 	blueprint.position = Vector2(90,214)
 	_total = _label(_workshop, "", Vector2(794,141), 480, 22)
@@ -123,15 +162,16 @@ func _make_bench() -> void:
 	_progress = _label(_workshop, "", Vector2(90,711), 260, 22)
 	assemble_button = _button(_workshop, "Assemble robot", _assemble, Vector2(370,710), Vector2(356,56))
 	_instruction = _label(_workshop, "", Vector2(92,773), 1176, 19)
-	_track = _button(_workshop, "", _track_model, Vector2(794,710), Vector2(294,56))
+	_drawer = _button(_workshop, "", customize, Vector2(794,710), Vector2(294,56))
 	_done = _button(_workshop, "Done", dismiss, Vector2(1104,710), Vector2(168,56))
+	_close = _close_button(_workshop, HEADER_INSET)
 
 func _make_restoration() -> void:
-	var width := 160.0 + 470.0 * Catalog.MODELS.size()
-	_restoration = _panel(Vector2(width, 864))
+	var width := 806.0
+	_restoration = _panel(Vector2(width, 864), Vector2(32, 22))
 	_label(_restoration, "Your first restoration", Vector2(60,77), width - 120, 38)
-	_label(_restoration, "Professor Cog found a spare frame. Which helper will you restore?", Vector2(60,131), width - 120, 21)
-	var x := 110.0
+	_label(_restoration, "Professor Cog found a spare Rivet frame.", Vector2(60,131), width - 120, 21)
+	var x := (width - 410.0) / 2
 	for model in Catalog.MODELS:
 		var info: Dictionary = Catalog.MODELS[model]
 		var preview := Blueprint.new()
@@ -153,10 +193,11 @@ func _make_restoration() -> void:
 		_choose_buttons[model] = _button(_restoration, "Restore " + info.name,
 			_start_project.bind(model), Vector2(x+40,620), Vector2(330,55))
 		x += 470
-	_label(_restoration, "Your first frame comes with four parts fitted. Earn the rest from special orders.",
+	_label(_restoration, "Four parts are fitted. Special orders award parts or attachments.",
 		Vector2(60,698), width - 120, 19)
 	_button(_restoration, "Customize crew", customize, Vector2(width / 2 - 244,742), Vector2(232,48))
 	_button(_restoration, "Decide later", dismiss, Vector2(width / 2 + 12,742), Vector2(232,48))
+	_close_button(_restoration, Vector2(97, 77))
 
 func _start_project(model: String) -> void:
 	if not state.can_restore_frame() or not state.select_blueprint(model):
@@ -166,7 +207,7 @@ func _start_project(model: String) -> void:
 	_restoration.queue_free()
 	_restoration = null
 	_choose_buttons.clear()
-	if _claim_on_choice and state.special.finished() and state.missing(model) > 0:
+	if _claim_on_choice and state.special.finished() and state.has_reward():
 		_claim_on_choice = false
 		claim_requested.emit()
 	else:
@@ -177,12 +218,8 @@ func _start_project(model: String) -> void:
 			var pop := socket.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			pop.tween_property(socket, "scale", Vector2.ONE, 0.42).from(Vector2.ONE * 0.45)
 
-func _track_model() -> void:
-	if not _busy and state.select_blueprint(_model):
-		_refresh()
-
 func _make_reward() -> void:
-	_reward = _panel(Vector2(680,520))
+	_reward = _panel(Vector2(680,520), Vector2(38, 20))
 	_label(_reward, "Special delivery complete!", Vector2(42,65),596,34)
 	_reward.add_child(_reward_art)
 	_reward_art.size = Vector2(174,174)
@@ -190,16 +227,26 @@ func _make_reward() -> void:
 	_reward_art.pivot_offset = _reward_art.size / 2
 	_reward_title = _label(_reward,"",Vector2(42,313),596,29)
 	_reward_note = _label(_reward,"",Vector2(42,355),596,20)
-	_button(_reward, "Open bench", _show_bench, Vector2(100,402),Vector2(226,52))
+	_reward_open = _button(_reward, "Open bench", _open_reward, Vector2(100,402),Vector2(226,52))
 	_button(_reward, "Back to orchard", dismiss, Vector2(354,402),Vector2(226,52))
+	_close_button(_reward, Vector2(42, 62))
+
+func _open_reward() -> void:
+	if Catalog.Attachments.is_reward(_reward_art.part):
+		customize()
+	else:
+		_show_bench()
 
 func announce(id: String) -> void:
 	get_tree().paused = true
-	_model = id.get_slice("/",0)
+	var attachment := Catalog.Attachments.is_reward(id)
+	_reward_open.text = "Customize" if attachment else "Open bench"
 	_reward_art.part = id
 	_reward_title.text = Catalog.describe(id)
 	_reward_note.text = "%s collected  •  Added to storage" % state.collection_progress(_model)
-	if state.missing(_model) == 0:
+	if attachment:
+		_reward_note.text = "Added to the drawer. Equip it on any Rivet."
+	elif state.missing(_model) == 0:
 		_reward_note.text = "Set complete! Fit the parts at the bench."
 	_workshop.hide()
 	_reward.show()
@@ -251,8 +298,6 @@ func _select(model: String) -> void:
 		return
 	_model = model
 	blueprint.select(model,state)
-	for key in tabs:
-		tabs[key].modulate = Color("#ffda83") if key == model else Color.WHITE
 	_refresh()
 
 func _refresh() -> void:
@@ -267,28 +312,21 @@ func _refresh() -> void:
 		slot.refresh()
 	var installed := state.assembly.installed(_model)
 	_progress.text = "%d / %d parts fitted" % [installed, Catalog.parts(_model).size()]
-	for model in tabs:
-		tabs[model].text = "%s   %s owned" % [Catalog.MODELS[model].name, state.collection_progress(model)]
-	var stored := cells.size() - state.inventory.cells.count("")
-	var target: String = Catalog.MODELS[state.blueprint].name if state.blueprint else "All models"
-	_total.text = "Special orders   •   " + target
-	_update_built_count(stored)
-	var tracking := state.blueprint == _model
-	_track.text = ("Tracking " if tracking else "Track ") + Catalog.MODELS[_model].name
-	_track.disabled = tracking
-	_track.tooltip_text = "Special orders give a random missing part for the tracked blueprint."
-	_track.modulate = Color("#ffda83") if tracking else Color.WHITE
+	_blueprint_title.text = "Rivet   •   %s parts owned" % state.collection_progress(_model)
+	_total.text = "Construction parts"
+	_update_built_count(cells.size() - state.inventory.cells.count(""))
+	var spares := 0
+	for amount in state.inventory.spares.values():
+		spares += amount
+	_drawer.text = "Spare upgrades   × %d" % spares
+	_drawer.tooltip_text = "Open Customize to build, swap and remove upgrades."
 	assemble_button.disabled = not state.assembly.ready_to_build(_model)
 	assemble_button.modulate.a = 0.65 if assemble_button.disabled else 1.0
 	_instruction.text = "Drag parts onto matching slots or double-click to fit and remove them."
-	if not tracking:
-		_instruction.text = "Track this blueprint to earn its missing parts. You keep every piece when switching."
-	elif state.missing(_model) == 0:
-		_instruction.text = "Set complete! Fit the remaining parts and assemble, or track another blueprint."
+	if state.missing(_model) == 0:
+		_instruction.text = "Fit all seven parts to build Rivet. Open Customize to change the tool on each arm."
 	elif state.restored_frame == _model and state.assembly.built.get(_model, 0) == 0:
-		var remaining := state.missing(_model)
-		var items := "part" if remaining == 1 else "parts"
-		_instruction.text = "%d more %s to restore %s. Each special order earns one. Double-click a part to fit it." % [remaining, items, target]
+		_instruction.text = "Double-click a part to fit it. Complete special orders to collect the missing parts and attachments."
 
 func _update_built_count(stored: int) -> void:
 	_built.text = "%d stored   •   %s built   %d" % [stored, Catalog.MODELS[_model].name, state.assembly.built.get(_model,0)]
@@ -297,7 +335,7 @@ func _assemble() -> void:
 	if _busy or not state.assembly.ready_to_build(_model):
 		return
 	_busy = true
-	for button in tabs.values() + [assemble_button, _done, _track, _custom_tab]:
+	for button in [assemble_button, _done, _close, _drawer, _custom_tab]:
 		button.disabled = true
 	for slot in cells + blueprint.sockets.values():
 		slot.locked = true
@@ -310,7 +348,7 @@ func _assemble() -> void:
 	_instruction.text = "%s has joined the orchard!" % Catalog.MODELS[_model].name
 	await get_tree().create_timer(1.3).timeout
 	_busy = false
-	for button in tabs.values() + [_done, _custom_tab]:
+	for button in [_done, _close, _drawer, _custom_tab]:
 		button.disabled = false
 	for slot in cells:
 		slot.locked = false

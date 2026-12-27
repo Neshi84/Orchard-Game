@@ -179,6 +179,9 @@ func _chase_squirrel(tree: Node2D) -> void:
 	if _startled:
 		_game._schedule_squirrel_peek()
 		return
+	if not is_instance_valid(tree):
+		_game._schedule_squirrel_peek()
+		return
 	_game.chase_squirrel(tree)
 	await _jump_to(Vector2(trunk - 247, _home.y), 52, 0.35)
 	if not _startled:

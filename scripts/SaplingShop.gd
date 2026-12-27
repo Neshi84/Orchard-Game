@@ -20,6 +20,14 @@ var preview := Node2D.new()
 var canopy := Sprite2D.new()
 var footprint := Line2D.new()
 var shade := ColorRect.new()
+var selling := false
+var sale_target: Node2D
+var shop_menu := VBoxContainer.new()
+var confirmation := VBoxContainer.new()
+var sale_title := Label.new()
+var warning_label := Label.new()
+var sell_button: Button
+var confirm_button: Button
 
 func setup(world: Node2D, controls: VBoxContainer, world_camera: Camera2D) -> void:
 	game = world
@@ -47,12 +55,12 @@ func setup(world: Node2D, controls: VBoxContainer, world_camera: Camera2D) -> vo
 	dialog.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	dialog.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dialog.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var column := VBoxContainer.new()
+	var column := shop_menu
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 16)
 	dialog.add_child(column)
 	var title := Label.new()
-	title.text = "Choose a sapling"
+	title.text = "Sapling shop"
 	title.theme_type_variation = &"PickerTitle"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
@@ -79,9 +87,31 @@ func setup(world: Node2D, controls: VBoxContainer, world_camera: Camera2D) -> vo
 	rare_choice.add_theme_constant_override("icon_max_width", 38)
 	rare_choice.tooltip_text = "Golden foliage and 50% faster apple production"
 	column.add_child(rare_choice)
-	var close := _button("Cancel", cancel)
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(close)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 16)
+	column.add_child(actions)
+	sell_button = _button("Sell a tree", _start_sale)
+	actions.add_child(sell_button)
+	actions.add_child(_button("Cancel", cancel))
+
+	dialog.add_child(confirmation)
+	confirmation.alignment = BoxContainer.ALIGNMENT_CENTER
+	confirmation.add_theme_constant_override("separation", 24)
+	sale_title.theme_type_variation = &"PickerTitle"
+	sale_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	confirmation.add_child(sale_title)
+	warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	confirmation.add_child(warning_label)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 16)
+	confirmation.add_child(buttons)
+	buttons.add_child(_button("Keep tree", _back_to_selection))
+	confirm_button = _button("", _confirm_sale)
+	confirm_button.custom_minimum_size.x = 202
+	buttons.add_child(confirm_button)
+	confirmation.hide()
 
 	add_child(toolbar)
 	toolbar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -123,6 +153,10 @@ func open() -> void:
 	if get_tree().paused or visible:
 		return
 	get_tree().paused = true
+	confirmation.hide()
+	shop_menu.show()
+	sell_button.disabled = game.trees.size() == game.varieties.size()
+	sell_button.tooltip_text = "Only trees you plant can be sold" if sell_button.disabled else "Sell a planted tree for %d gold" % game.tree_sale_price
 	rare_choice.visible = game.rare_saplings > 0
 	rare_choice.text = "Sunburst apple  ×%d   •   Free to plant" % game.rare_saplings
 	balance.text = "%d gold each     •     You have %d gold" % [game.sapling_cost, game.gold]
@@ -136,14 +170,87 @@ func open() -> void:
 	toolbar.hide()
 	show()
 
-func _choose(kind: StringName, rare := false) -> void:
+func _survey() -> void:
 	# Keep harvest timers frozen while the player surveys planting sites.
 	camera.process_mode = PROCESS_MODE_ALWAYS
-	sunburst = rare
-	selected = kind
 	previous_x = camera.position.x
 	was_following = camera.follow_robot
 	camera.follow_robot = false
+	dialog.hide()
+	shade.hide()
+	toolbar.show()
+
+func _start_sale() -> void:
+	_survey()
+	selling = true
+	var nearest: Node2D
+	for tree in game.trees:
+		if tree in game.varieties.values():
+			continue
+		if not nearest or absf(tree.position.x - previous_x) < absf(nearest.position.x - previous_x):
+			nearest = tree
+	if nearest and absf(nearest.position.x - previous_x) > get_viewport_rect().size.x * 0.4:
+		camera.pan_to(nearest.position.x)
+
+func _tree_at(point: Vector2) -> Node2D:
+	for tree in game.trees:
+		var top := 810.0 if tree.sapling_kind != &"" else 570.0
+		var radius := 65.0 if tree.sapling_kind != &"" else 126.0
+		if absf(point.x - tree.position.x) <= radius and point.y >= top and point.y <= 980:
+			return tree
+	return null
+
+func _draw() -> void:
+	if not selling or sale_target:
+		return
+	var hover := _tree_at(game.get_local_mouse_position())
+	for tree in game.trees:
+		if not game.tree_sale_error(tree).is_empty():
+			continue
+		var center: Vector2 = tree.get_global_transform_with_canvas().origin
+		var young: bool = tree.sapling_kind != &""
+		center.y += 110 if young else -12
+		var tint := Color("#ffec7a") if tree == hover else Color("#f9fff0")
+		for width in [8, 4]:
+			draw_arc(center, 76 if young else 162, 0, TAU, 88, Color("#633315") if width == 8 else tint, width, true)
+
+func _ask_sale(tree: Node2D) -> void:
+	if not game.tree_sale_error(tree).is_empty():
+		return
+	sale_target = tree
+	camera.process_mode = PROCESS_MODE_INHERIT
+	var kind := String(tree.get_meta("variety"))
+	if tree.sunburst:
+		kind = "Sunburst apple"
+	sale_title.text = "Sell this %s %s?" % [kind, "sapling" if tree.sapling_kind != &"" else "tree"]
+	warning_label.text = "This clears the planting spot."
+	if not tree.active_fruits.is_empty():
+		warning_label.text += "\nYou'll lose any uncollected fruit."
+	if tree.fertilizer_left > 0:
+		warning_label.text += "\nThe fertilizer boost will be lost."
+	confirm_button.text = "Sell for %d gold" % game.tree_sale_price
+	shop_menu.hide()
+	confirmation.show()
+	toolbar.hide()
+	shade.show()
+	dialog.show()
+	queue_redraw()
+
+func _back_to_selection() -> void:
+	sale_target = null
+	camera.process_mode = PROCESS_MODE_ALWAYS
+	dialog.hide()
+	shade.hide()
+	toolbar.show()
+
+func _confirm_sale() -> void:
+	if sale_target and game.sell_tree(sale_target):
+		_finish()
+
+func _choose(kind: StringName, rare := false) -> void:
+	_survey()
+	sunburst = rare
+	selected = kind
 	if absf(previous_x - game.WORLD_TILE_WIDTH * 0.5) < 260.0:
 		camera.pan_to(-game.WORLD_TILE_WIDTH * 0.5)
 	var template = game.varieties[kind]
@@ -151,14 +258,17 @@ func _choose(kind: StringName, rare := false) -> void:
 	canopy.texture = sprite.texture
 	canopy.scale = sprite.global_scale
 	canopy.position = Vector2(0, sprite.global_position.y - TreeScript.GROUND_Y)
-	dialog.hide()
-	shade.hide()
-	toolbar.show()
 	preview.show()
 	_update_preview()
 
 func _process(_delta: float) -> void:
-	if selected != &"":
+	if selling and not sale_target:
+		var tree := _tree_at(game.get_local_mouse_position())
+		var message: String = game.tree_sale_error(tree)
+		hint.add_theme_color_override("font_color", Color("#fff1af"))
+		hint.text = (message if message else "Click to sell for %d gold" % game.tree_sale_price) + "\nA / D or middle drag to pan"
+		queue_redraw()
+	elif selected != &"":
 		_update_preview()
 
 func _update_preview() -> void:
@@ -181,7 +291,10 @@ func _update_preview() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
-		if selected == &"":
+		if selling:
+			if not sale_target:
+				_ask_sale(_tree_at(game.get_global_transform_with_canvas().affine_inverse() * event.position))
+		elif selected == &"":
 			cancel()
 		else:
 			var point: Vector2 = game.get_global_transform_with_canvas().affine_inverse() * event.position
@@ -196,7 +309,7 @@ func _input(event: InputEvent) -> void:
 		cancel()
 
 func cancel() -> void:
-	if selected != &"":
+	if selling or selected != &"":
 		camera.pan_to(previous_x)
 		camera.follow_robot = was_following
 	_finish()
@@ -205,5 +318,8 @@ func _finish() -> void:
 	camera.process_mode = PROCESS_MODE_INHERIT
 	get_tree().paused = false
 	selected = &""
+	selling = false
+	sale_target = null
+	queue_redraw()
 	preview.hide()
 	hide()

@@ -6,7 +6,7 @@ const PEOPLE := [
 	["Grandma Rosie", "Just a few for my neighbors.", "Bless you, dear!"],
 	["Otto the Trader", "Two varieties for my stall!", "Sold out by lunch!"],
 	["Mayor Marigold", "A feast for the whole town!", "The fair is a hit!"],
-	["Professor Cog", "Fresh fruit for my crew!", "A part for your workshop!"],
+	["Professor Cog", "Fresh fruit for my crew!", "A workshop reward!"],
 	["Fern the Botanist", "I’ll trade you a rare sapling.", "Plant it somewhere sunny!"]
 ]
 const ATLAS = preload("res://assets/orchard_customers.png")
@@ -63,7 +63,7 @@ static func offers(stock := {}, deliveries := 0) -> Array[OrchardOrder]:
 
 func perk() -> String:
 	if special:
-		return "Random Kettle or Rivet part"
+		return "Rivet part or attachment"
 	if welcome:
 		return "Includes %d welcome gold" % welcome
 	match customer:

@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://b4gdrisbosb4j" path="res://scenes/Barrel.tscn" id="3_aug50"]
 [ext_resource type="PackedScene" uid="uid://cjo4t2sab2hsr" path="res://scenes/Fruit.tscn" id="3_s0nni"]
 [ext_resource type="PackedScene" uid="uid://c4mii5kgvtpe2" path="res://scenes/Still.tscn" id="4_kiw3p"]
-[ext_resource type="Texture2D" path="res://assets/river_valley_panorama.png" id="6_aug50"]
+[ext_resource type="Texture2D" path="res://assets/winding_river.png" id="6_aug50"]
 [ext_resource type="Texture2D" path="res://assets/orchard_path.png" id="33_ground"]
 [ext_resource type="Shader" path="res://assets/orchard_path.gdshader" id="34_ground"]
 [ext_resource type="Texture2D" path="res://assets/bottle_notice_board.png" id="7_notice_board"]
@@ -28,7 +28,6 @@
 [ext_resource type="Script" uid="uid://b8pgxg0a8txyv" path="res://scripts/OrderPicker.gd" id="27_order_picker"]
 [ext_resource type="Texture2D" path="res://assets/gold_coin.svg" id="20_gold_coin"]
 [ext_resource type="Script" path="res://scripts/PauseMenu.gd" id="21_pause_menu"]
-[ext_resource type="PackedScene" path="res://scenes/RobotHelper.tscn" id="22_robot"]
 [ext_resource type="Texture2D" uid="uid://blqlncsgp7iya" path="res://assets/barrel_platform.png" id="23_platform"]
 [ext_resource type="Texture2D" path="res://assets/bench_conveyor.png" id="24_clockwork"]
 [ext_resource type="PackedScene" path="res://scenes/Pip.tscn" id="25_pip"]
@@ -241,7 +240,7 @@ position = Vector2(1555, 844.4)
 [node name="Rivet" parent="." instance=ExtResource("26_rivet")]
 position = Vector2(310, 988)
 
-[node name="RobotHelper" parent="." instance=ExtResource("22_robot")]
+[node name="RobotHelper" parent="." instance=ExtResource("26_rivet")]
 position = Vector2(550, 988)
 
 [node name="Pip" parent="." instance=ExtResource("25_pip")]

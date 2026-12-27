@@ -27,6 +27,7 @@ func assemble(model: String) -> bool:
 	for id in Catalog.parts(model):
 		inventory.mounted.erase(id)
 	built[model] = built.get(model, 0) + 1
-	inventory.changed.emit()
+	inventory.awarded.clear()
 	completed.emit(model)
+	inventory.changed.emit()
 	return true
