@@ -81,13 +81,12 @@ func underway(kind: StringName) -> int:
 			count += 1
 	return count
 
-func _tasks() -> Array:
+func _tasks(in_progress: Dictionary) -> Array:
 	var work := []
-	if game.current_order:
-		for kind in game.current_order.needs:
-			var missing: int = game.current_order.needs[kind] - game.bottle_counts[kind] - underway(kind)
-			if missing > 0:
-				work.append(kind)
+	for kind in in_progress:
+		var missing: int = game.current_order.needs[kind] - game.bottle_counts[kind] - in_progress[kind]
+		if missing > 0:
+			work.append(kind)
 	# Prefer the closest regular batch to completion. Equal fills keep
 	# the customer's order, so an empty rack has a stable first choice.
 	if work.size() > 1:
@@ -151,19 +150,21 @@ func _grows_here(robot, kind: StringName) -> bool:
 	return false
 
 func refresh() -> void:
-	var tasks := _tasks()
+	var in_progress := {}
 	if game.current_order:
 		var missing := PackedStringArray()
 		var total := 0
 		for kind in game.current_order.needs:
 			var left: int = game.current_order.needs[kind] - game.bottle_counts[kind]
-			total += mini(maxi(0, left), underway(kind))
+			in_progress[kind] = underway(kind)
+			total += mini(maxi(0, left), in_progress[kind])
 			if left > 0:
 				missing.append(String(kind))
 		var detail := "Ready to ship" if missing.is_empty() else "%d underway" % total
 		if total == 0 and not missing.is_empty():
 			detail = "Need " + ", ".join(missing)
 		game.order_scroll.show_progress(detail)
+	var tasks := _tasks(in_progress)
 	# Count each capability separately. The first picker and collector share
 	# a priority, while additional pairs can cover another variety.
 	var assignments := {}
@@ -180,7 +181,6 @@ func refresh() -> void:
 			robot._on_fruit_selected(kind)
 		var status := "Free harvest"
 		if kind != &"":
-			var fruit := String(kind).capitalize()
 			if not _grows_here(robot, kind):
 				status = "No %s tree" % kind
 			elif not game._has_room_for(kind):
@@ -201,8 +201,10 @@ func refresh() -> void:
 			status = "Waiting for fruit"
 		var badge: PanelContainer = robot.get_node("TaskBadge")
 		var label: Label = badge.get_node("Status")
-		label.text = status
-		badge.reset_size()
-		badge.position = Vector2(-badge.size.x * 0.5, robot.get_node("ClickArea").offset_top - 38)
-		badge.visible = entry.mode >= APPLE or status.begins_with("Finishing") or status.begins_with("No ") or robot.get_node("ClickArea").get_global_rect().has_point(robot.get_global_mouse_position())
-		robot.get_node("ClickArea").tooltip_text = "%s  •  %s\nClick to manage" % [gear.display_name(robot), status]
+		var area: Control = robot.get_node("ClickArea")
+		if label.text != status:
+			label.text = status
+			badge.reset_size()
+		badge.position = Vector2(-badge.size.x * 0.5, area.offset_top - 38)
+		badge.visible = entry.mode >= APPLE or status.begins_with("Finishing") or status.begins_with("No ") or area.get_global_rect().has_point(robot.get_global_mouse_position())
+		area.tooltip_text = "%s  •  %s\nClick to manage" % [gear.display_name(robot), status]

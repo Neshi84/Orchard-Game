@@ -34,17 +34,21 @@ First restoration fits the body, steam engine and both legs. Complete the seven 
 
 Each robot starts with two ground claws and no bucket. Customize its nickname, paint, cosmetic head and equipment. Removed or displaced upgrades return to a shared drawer. Fitting a spare is free.
 
-| Equipment | Gold | Effect |
-| --- | ---: | --- |
-| Tree-picking claw | 15 | Pick one ripe fruit directly. |
-| Tree shaker | 15 | Drop ripe fruit, or catch it with the bucket. |
-| Steam vacuum | 15 | Gather up to three fallen fruits per sweep. |
-| Harvest bucket | 10 | Left arm catch basket for shaking or picking. |
-| Tracks | 10 | 50% faster travel. |
-| Twin-cylinder engine | 20 | 30% faster tool actions. |
-| Experimental engine | 20 | Random short speed bursts when ready. Vacuum bursts collect up to ten fruit. |
+Open **Robot bench > Customize > Skin** to switch any Rivet between Original, Bee, Racer and Mossy for free. Bee has fluttering wings and honeycomb trim, Racer has racing stripes and a chrome exhaust, and Mossy has trailing ivy and daisies. Each helper remembers its own skin and keeps its name, assignment and arm attachments. Bee, Racer and Mossy can equip the tree-picking claw, shaker, vacuum and bucket. They use standard travel and tool speeds. Switch back to Original to restore that robot's paint, head, tracks and engine. Those upgrades stay reserved for the robot while a fixed skin is active.
+
+| Equipment | Slot | Gold | Professor Cog reward | Effect |
+| --- | --- | ---: | --- | --- |
+| Tree-picking claw | Right arm | 15 | Yes | Pick one ripe fruit directly, with or without a bucket. |
+| Tree shaker | Right arm | 15 | No | Drop ripe fruit, or catch it with the bucket. |
+| Steam vacuum | Right arm | 15 | No | Gather up to three fallen fruits per sweep. |
+| Harvest bucket | Left arm | 10 | Yes | Catch fruit from the shaker or tree-picking claw. |
+| Tracks | Travel | 10 | No | 50% faster travel. |
+| Twin-cylinder engine | Engine | 20 | No | 30% faster tool actions. |
+| Experimental engine | Engine | 20 | No | Random short speed bursts when ready. Vacuum bursts collect up to ten fruit. |
 
 Choose one right arm and one engine at a time. Crew assignments support following orders, free harvest or a pinned fruit, with optional area limits. Team follow changes preserve pinned varieties.
+
+See the [attachment catalog](../scripts/assembly/AttachmentCatalog.gd) for tool capabilities and reward eligibility, and [RobotGear](../scripts/assembly/RobotGear.gd) for slot conflicts and spares.
 
 ## Wildlife
 

@@ -1,10 +1,16 @@
 extends ColorRect
 
 const MENU := "res://scenes/MainMenu.tscn"
+const Transition = preload("res://scripts/SceneTransition.gd")
 var _fade: Tween
 var _leaving := false
+var _loading: Array[String]
 
 func _ready() -> void:
+	_loading = Transition.request_textures([
+		"winding_river.png", "orchard_path.png", "robot_picker_frame.png", "bottle_notice_board.png",
+		"clockwork_wheel.png", "robot_domes.png", "orchard_customers.png", "fruit_label_parchment.png"
+	])
 	var logo := TextureRect.new()
 	logo.texture = preload("res://assets/studio.jpeg")
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -28,6 +34,7 @@ func _input(event: InputEvent) -> void:
 		_menu()
 
 func _menu() -> void:
-	if not _leaving:
-		_leaving = true
-		get_tree().change_scene_to_file(MENU)
+	if _leaving:
+		return
+	_leaving = true
+	get_tree().change_scene_to_packed(Transition.load_scene(MENU, _loading))

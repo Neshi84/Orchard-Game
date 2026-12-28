@@ -1,24 +1,33 @@
 # Orchard Game contributor guide
 
-Godot 4.7, GDScript, 2D. Work from the checked-out files. No chat history is required.
+Godot 4.7, GDScript, 2D. Start with `git status --short --branch`. Inspect relevant diffs and untracked files, preserve unrelated work and use the checked-out scene overrides as the source of truth.
 
-## Starting a task
+## Choose context
 
-- Read `git status --short --branch` and inspect the relevant diff and untracked files. Preserve unrelated work. Separate sessions on another checkout only see committed changes.
-- Read [gameplay](docs/GAME_DESIGN.md) for player rules, [architecture](docs/ARCHITECTURE.md) for ownership, [art](docs/ART_STYLE.md) for visual work, [decisions](docs/DECISIONS.md) for constraints and [roadmap](docs/ROADMAP.md) for status.
-- Follow the actual scene, script and resource references. Check scene overrides before relying on script defaults. The old six-script guide in `scripts/README.md` is historical.
-- Scope edits to the request. Reuse existing rigs, UI themes, catalogs and save paths. Preserve saved IDs and provide migration coverage when changing persisted data. Keep generated `.godot/` files out of Git. Include Godot-generated UID and import sidecars with their sources.
+Use the matching `orchard-<topic>` skill in `.agents/skills/`. If native discovery is unavailable, read its `SKILL.md` directly from there or from `tools/skills/` before migration. Load another only for a separate part of the request.
+
+| Topic | Task |
+| --- | --- |
+| `feature` | Gameplay rules, progression, world behavior |
+| `robots` | Rivet rig, tools, equipment and customization |
+| `ui` | Menus, panels, layout and input |
+| `assets` | Source images, atlases and imports |
+| `performance` | Profiling and measured optimization |
+| `tests` | Writing or diagnosing regression tests |
+
+Consult relevant sections of [gameplay](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [art](docs/ART_STYLE.md), [decisions](docs/DECISIONS.md) or [roadmap](docs/ROADMAP.md). Reuse rigs, themes, catalogs and save paths. Preserve saved IDs and cover migrations.
 
 ## Verification and handoff
 
-Use a Godot 4.7 executable from the repository root. Substitute its local path for `godot`. Import on a fresh checkout or after asset changes.
+In tests and probes, set `game.workshop.path = ""` or a private temporary path for round trips **before tree entry**. Set `menu.save_path` to a private path before menu tree entry. Opening Game directly can autosave.
+
+From the root, choose [mapped tests](docs/ARCHITECTURE.md#verification). Use [local setup](docs/DEVELOPMENT.md#local-commands) for Python and `GODOT_BIN`. Include `--import` on a fresh checkout or after asset changes.
 
 ```sh
-godot --headless --path . --import
-godot --headless --path . --fixed-fps 60 --script tests/StartupTest.gd
+python tools/check.py StartupTest
+python tools/check.py --gut
+python tools/lint.py
 git diff --check
 ```
 
-- Substitute the relevant test from [the test map](docs/ARCHITECTURE.md#verification). Check the success message and logs for script errors. For visual work also inspect rendered frames in a graphics-enabled run.
-- Protect the player's save. Before adding a test game to the tree set `game.workshop.path = ""` for no persistence or use a private temporary file for round trips. Set `menu.save_path` before entering the menu tree in tests.
-- Update the affected documentation when behavior or decisions change. Report tests, limitations and any changes left pending. Commit or push when requested.
+Use `--all --gut` for broad changes. Lint is advisory. Inspect rendered frames for visual changes. Include `.uid` and `.import` sidecars, exclude `.godot/` and update affected docs. Report checks and limitations. Commit or push only when requested.

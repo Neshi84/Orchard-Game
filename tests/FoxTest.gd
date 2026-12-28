@@ -24,6 +24,19 @@ func _run() -> void:
 	assert(game.planting_error(den_x + 150) == "Too close to the fox den")
 	assert(game.planting_error(-760).is_empty() and game.planting_error(3585).is_empty())
 	var success: bool = await _hunt(game, false) and await _hunt(game, true)
+	game._camera.pan_to(960)
+	game.fox_den.lanterns = 3
+	await process_frame
+	var draws := [0]
+	game.fox_den.draw.connect(func(): draws[0] += 1)
+	var clock: float = game.fox_den._time
+	for i in 4:
+		await process_frame
+	assert(draws[0] == 0 and game.fox_den._time > clock)
+	game._camera.pan_to(den_x)
+	for i in 3:
+		await process_frame
+	assert(draws[0] > 0)
 	game.queue_free()
 	await process_frame
 	if success:

@@ -1,4 +1,8 @@
-# Orchard Game — Setup Guide
+# Orchard Game - Historical setup guide
+
+This describes an early prototype. For the current project, start with
+[development setup](../docs/DEVELOPMENT.md), [scene ownership](../docs/ARCHITECTURE.md)
+and [game rules](../docs/GAME_DESIGN.md).
 
 Six scripts, one job each. None of them know about each other except
 `Game.gd`, which wires everything together with signals. This keeps each

@@ -21,6 +21,8 @@ var attachment := ""
 var offhand := ""
 var _parts: Array = []
 var _paint := Color.TRANSPARENT
+var _skin := Gear.ORIGINAL
+var _head_style := Gear.Head.DEFAULT
 var _mount_pending := false
 var _last_tree: Node2D
 var _target: Node2D
@@ -33,13 +35,12 @@ const Artwork = preload("res://scripts/RivetArtwork.gd")
 func _ready() -> void:
 	configure([], Color.TRANSPARENT)
 
-func configure(parts: Array, paint: Color, head_style := Gear.Head.DEFAULT) -> void:
-	artwork.head.style = head_style
-	$ClickArea.offset_top = -155.0 if artwork.head.style == Gear.Head.DEFAULT else -181.0
+func configure(parts: Array, paint: Color, head_style := Gear.Head.DEFAULT, skin := Gear.ORIGINAL) -> void:
+	_skin = skin if Gear.SKINS.has(skin) else Gear.ORIGINAL
+	_head_style = head_style if _skin == Gear.ORIGINAL else Gear.Head.DEFAULT
 	var fitting := Attachments.fitted(parts, Attachments.RIGHT)
 	var left := Attachments.fitted(parts, Attachments.LEFT)
-	_paint = paint
-	_stride_speed = Gear.TRACK_SPEED if "tracks" in parts else 1.0
+	_paint = paint if _skin == Gear.ORIGINAL else Color.TRANSPARENT
 	if not task or _parts != parts:
 		attachment = fitting
 		offhand = left
@@ -54,7 +55,13 @@ func configure(parts: Array, paint: Color, head_style := Gear.Head.DEFAULT) -> v
 		_apply_appearance()
 
 func _apply_appearance() -> void:
-	artwork.configure(_parts, _paint)
+	# Keep Original's upgrades on the profile. A skin change alone must not
+	# rebuild the task, lose a reservation or move anything into the drawer.
+	var active := _parts if _skin == Gear.ORIGINAL else _parts.filter(func(part): return Attachments.ITEMS.has(part))
+	_stride_speed = Gear.TRACK_SPEED if "tracks" in active else 1.0
+	artwork.head.style = _head_style
+	$ClickArea.offset_top = -155.0 if _skin == Gear.ORIGINAL and _head_style == Gear.Head.DEFAULT else -181.0
+	artwork.configure(active, _paint, _skin)
 	if _mount_pending:
 		artwork.mount(Attachments.definition(attachment).visual, "catch" in capabilities())
 		_mount_pending = false

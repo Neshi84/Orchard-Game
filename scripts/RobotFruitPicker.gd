@@ -8,6 +8,8 @@ const FruitLabel := preload("res://scripts/FruitLabel.gd")
 func _ready() -> void:
 	$Contents/Title.text = title
 	$Contents/Done.pressed.connect(hide)
+
+func _make_choices() -> void:
 	var group := ButtonGroup.new()
 	group.allow_unpress = true
 	for kind: StringName in FruitLabel.FRUIT_TEXTURES:
@@ -27,6 +29,9 @@ func open_on_click(event: InputEvent) -> void:
 		if manage.is_valid():
 			manage.call()
 		else:
+			# Registered helpers go straight to the shared crew panel.
+			if $Contents/FruitChoices.get_child_count() == 0:
+				_make_choices()
 			popup_centered()
 
 func _select(choice: CheckButton) -> void:

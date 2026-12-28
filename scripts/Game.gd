@@ -61,6 +61,7 @@ var _stills: Array = []
 var current_order: Order
 var workshop := Progress.new()
 var fresh_start := false
+var preview_robot_v2 := OS.is_debug_build() and "--robot-v2" in OS.get_cmdline_user_args()
 var bench := Bench.new()
 var _helpers: Array[Node2D] = []
 var crew := preload("res://scripts/OrchardCrew.gd").new()
@@ -138,6 +139,8 @@ func _ready() -> void:
 		OrchardSave.restore(self, workshop.orchard)
 	elif workshop.special.pending:
 		workshop.special.accepted = true
+	if preview_robot_v2:
+		robot_helper.add_child(load("res://scripts/robots/v2/RobotV2Adapter.gd").new())
 	order_scroll.follow.set_pressed_no_signal(crew.following)
 	_show_special()
 	if current_order:
@@ -150,6 +153,8 @@ func _ready() -> void:
 		special_scroll._animate_roll(true)
 	crew.refresh()
 	workshop.capture = OrchardSave.snapshot.bind(self)
+	# A successful inventory or pause save includes all earlier requests.
+	workshop.saved.connect(func(): _save_pending = false)
 	request_save()
 
 func request_save() -> void:
@@ -159,6 +164,8 @@ func request_save() -> void:
 	_checkpoint.call_deferred()
 
 func _checkpoint() -> void:
+	if not _save_pending:
+		return
 	_save_pending = false
 	if is_inside_tree() and not is_queued_for_deletion():
 		workshop.save()
@@ -412,14 +419,17 @@ func _schedule_pig_visit() -> void:
 func _on_pig_visit_timeout(force_visit := false) -> void:
 	if force_visit:
 		_camera.pan_to(pigsty.position.x)
-	else:
-		var fallen := 0
-		for tree in trees:
-			fallen += tree.get_fallen_fruits().size()
-		if fallen < 3:
-			pig_visit_timer.start(1.0)
-			return
-	pig.wake(trees)
+		pig.wake(trees)
+		return
+	var fallen := 0
+	for tree in trees:
+		for fruit in tree.active_fruits:
+			if fruit.is_on_ground():
+				fallen += 1
+				if fallen == 3:
+					pig.wake(trees)
+					return
+	pig_visit_timer.start(1.0)
 
 func _schedule_squirrel_peek() -> void:
 	squirrel_peek_timer.start(randf_range(9.0, 20.0))
@@ -572,9 +582,29 @@ func _has_room_for(kind: StringName) -> bool:
 func _find_robot_fruit(from_position: Vector2, helper: Node2D) -> Node2D:
 	var nearest: Node2D
 	var nearest_distance := INF
+	# Rebuild only for this synchronous search. The next robot or vacuum
+	# sweep must see any claims and storage changes made in between.
+	var claimed := {}
+	for other in _helpers:
+		if other == helper or not is_instance_valid(other._target):
+			continue
+		# Whole-tree shaker reservations only cover ripe fruit on branches.
+		if other._target.is_on_ground() and other.reserves(other._target):
+			claimed[other._target] = true
+
+	var room := {}
 	for tree in trees:
-		for fruit in tree.get_fallen_fruits():
-			if not _can_robot_collect(fruit, helper) or _claimed_by_other(fruit, helper):
+		var kind: StringName = tree.get_meta("variety")
+		if helper.selected_fruit != &"" and helper.selected_fruit != kind:
+			continue
+		if not room.has(kind):
+			room[kind] = _has_room_for(kind)
+		if not room[kind] or not crew.covers(tree, helper):
+			continue
+		# Preserve tree and fruit order for ties. Dropped cargo can be far
+		# from its parent tree, so use the fruit's actual position.
+		for fruit in tree.active_fruits:
+			if not fruit.is_on_ground() or claimed.has(fruit):
 				continue
 			var distance: float = from_position.distance_squared_to(fruit.global_position)
 			if distance < nearest_distance:
@@ -673,13 +703,18 @@ func _ship_special() -> void:
 	if workshop.can_restore_frame():
 		bench.open(true)
 		return
+	# Receiving the part saves immediately. Keep the deferred retry on failure.
+	if workshop.has_reward():
+		request_save()
 	var part := workshop.claim_part()
 	if part.is_empty():
 		bench.open()
 		return
+	var was_rolled := special_scroll.rolled
 	_show_special()
 	bench.announce(part)
-	request_save()
+	if special_scroll.rolled != was_rolled:
+		request_save()
 
 func _ship_order() -> void:
 	if not _can_ship_order():

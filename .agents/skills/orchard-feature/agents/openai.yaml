@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orchard Gameplay"
+  short_description: "Implement an orchard rule in its owning scene"
+  default_prompt: "Use $orchard-feature to add a planting rule and verify its effect on existing saves."

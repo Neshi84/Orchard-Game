@@ -30,6 +30,10 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	_start()
+	ok = ok and _test_ground_search()
+	game.queue_free()
+	await process_frame
+	_start()
 	ok = ok and _test_crew()
 	game.queue_free()
 	await process_frame
@@ -69,6 +73,38 @@ func _test_routing() -> bool:
 	assert(game._route_fruit(&"apple", null) and second.current_amount == 2)
 	assert(game._route_fruit(&"pear", null) and first.current_amount == 1)
 	return not game._route_fruit(&"plum", null)
+
+func _test_ground_search() -> bool:
+	var first = game._helpers[0]
+	var second = game._helpers[1]
+	var apple = game.varieties.apple
+	var pear = game.varieties.pear
+	# Dropped cargo is in the left orchard, but its tree is in the middle.
+	var origin := Vector2(-500, 968)
+	var fresh := {"state": Fruit.State.FRESH_ON_GROUND, "angle": 0, "left": 10.0}
+	apple._spawn_fruit_at(origin + Vector2.LEFT * 20, null, fresh)
+	apple._spawn_fruit_at(origin + Vector2.RIGHT * 20, null,
+		{"state": Fruit.State.ROTTEN, "angle": 0, "left": 5.0})
+	pear._spawn_fruit_at(origin, null, fresh)
+	var a = apple.active_fruits[0]
+	var b = apple.active_fruits[1]
+	game.crew.assign(first, Crew.FREE, 0)
+	assert(game._find_robot_fruit(origin, first) == pear.active_fruits[0])
+	game.crew.assign(first, Crew.APPLE, 1)
+	assert(game._find_robot_fruit(origin, first) == null)
+	game.crew.assign(first, Crew.APPLE, 2)
+	# Equal distance keeps insertion order. Claims must change between calls.
+	assert(game._find_robot_fruit(origin, first) == a)
+	first._target = a
+	assert(game._find_robot_fruit(origin, first) == a)
+	second._target = a
+	assert(game._find_robot_fruit(origin, first) == b)
+	second.configure(["shaker"], Color.TRANSPARENT)
+	second._target = a
+	assert(game._find_robot_fruit(origin, first) == a)
+	for barrel in game.barrels:
+		assert(barrel.add_fruit(&"plum", null))
+	return game._find_robot_fruit(origin, first) == null
 
 func _test_crew() -> bool:
 	var k = game.robot_helper

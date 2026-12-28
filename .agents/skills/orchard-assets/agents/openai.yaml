@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orchard Assets"
+  short_description: "Inspect sprite sheets and verify Godot imports"
+  default_prompt: "Use $orchard-assets to check the wheel sheet and map its frame rectangles."

@@ -1,0 +1,165 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/robots/v2/RobotV2Visual.gd" id="1_rig"]
+[ext_resource type="PackedScene" path="res://scenes/robots/v2/RobotV2Arm.tscn" id="2_arm"]
+[ext_resource type="Texture2D" path="res://assets/ground_shadow.tres" id="3_shadow"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/wheel.png" id="4_wheel"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/body.png" id="5_body"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/dome.png" id="6_dome"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/eye.png" id="7_eye"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/antenna.png" id="8_antenna"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/basket.png" id="9_basket"]
+[ext_resource type="Texture2D" path="res://assets/apple.png" id="10_apple"]
+[ext_resource type="AnimationLibrary" path="res://assets/robots/v2/motion.tres" id="11_clips"]
+[ext_resource type="Script" path="res://scripts/robots/v2/RobotV2Drive.gd" id="12_drive"]
+[ext_resource type="Script" path="res://scripts/robots/v2/RobotV2Shell.gd" id="13_shell"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/wing.png" id="14_wing"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/exhaust.png" id="15_pipe"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/ivy.png" id="16_ivy"]
+
+[sub_resource type="Gradient" id="Light"]
+offsets = PackedFloat32Array(0, 0.46, 1)
+colors = PackedColorArray(1, 1, 0.78, 0.75, 1, 0.73, 0.25, 0.42, 1, 0.56, 0.15, 0)
+
+[sub_resource type="GradientTexture2D" id="Halo"]
+gradient = SubResource("Light")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[node name="RobotV2Visual" type="Node2D"]
+texture_filter = 4
+script = ExtResource("1_rig")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+scale = Vector2(0.53, 0.4)
+texture = ExtResource("3_shadow")
+
+[node name="DriveAssembly" type="Marker2D" parent="."]
+position = Vector2(0, -21)
+script = ExtResource("12_drive")
+
+[node name="Wheel" type="Sprite2D" parent="DriveAssembly"]
+scale = Vector2(0.143, 0.136)
+texture = ExtResource("4_wheel")
+
+[node name="Chassis" type="Node2D" parent="."]
+script = ExtResource("13_shell")
+
+[node name="Wings" type="Node2D" parent="Chassis"]
+visible = false
+position = Vector2(-30, -92)
+modulate = Color(1, 1, 1, 0.85)
+
+[node name="Lower" type="Sprite2D" parent="Chassis/Wings"]
+texture = ExtResource("14_wing")
+scale = Vector2(0.19, 0.17)
+centered = false
+offset = Vector2(-229, -202)
+
+[node name="Upper" type="Sprite2D" parent="Chassis/Wings"]
+texture = ExtResource("14_wing")
+scale = Vector2(0.275, 0.25)
+centered = false
+offset = Vector2(-229, -202)
+
+[node name="Exhaust" type="Sprite2D" parent="Chassis"]
+visible = false
+texture = ExtResource("15_pipe")
+position = Vector2(-47, -103)
+scale = Vector2(0.196, 0.212)
+
+[node name="FarArm" parent="Chassis" instance=ExtResource("2_arm")]
+position = Vector2(36, -87)
+bend = -1.0
+modulate = Color(0.9, 0.86, 0.83, 1)
+
+[node name="Body" type="Sprite2D" parent="Chassis"]
+position = Vector2(0, -68)
+scale = Vector2(0.28, 0.28)
+texture = ExtResource("5_body")
+
+[node name="HeadMount" type="Marker2D" parent="Chassis"]
+position = Vector2(0, -104)
+
+[node name="Dome" type="Sprite2D" parent="Chassis/HeadMount"]
+texture = ExtResource("6_dome")
+scale = Vector2(0.24, 0.24)
+position = Vector2(-1, -28)
+
+[node name="Eyes" type="Node2D" parent="Chassis/HeadMount"]
+position = Vector2(2.6, -17.5)
+
+[node name="Near" type="Sprite2D" parent="Chassis/HeadMount/Eyes"]
+scale = Vector2(0.075, 0.074)
+texture = ExtResource("7_eye")
+
+[node name="Glow" type="Sprite2D" parent="Chassis/HeadMount/Eyes/Near"]
+texture = SubResource("Halo")
+scale = Vector2(6, 6)
+
+[node name="Far" type="Sprite2D" parent="Chassis/HeadMount/Eyes"]
+position = Vector2(28.8, -2)
+scale = Vector2(0.045, 0.065)
+texture = ExtResource("7_eye")
+
+[node name="Glow" type="Sprite2D" parent="Chassis/HeadMount/Eyes/Far"]
+texture = SubResource("Halo")
+scale = Vector2(6, 6)
+
+[node name="CosmeticMount" type="Marker2D" parent="Chassis/HeadMount"]
+position = Vector2(-23, -46)
+
+[node name="Antenna" type="Sprite2D" parent="Chassis/HeadMount/CosmeticMount"]
+texture = ExtResource("8_antenna")
+scale = Vector2(0.105, 0.105)
+centered = false
+offset = Vector2(-44, -298)
+
+[node name="Lamp" type="Sprite2D" parent="Chassis/HeadMount/CosmeticMount"]
+texture = SubResource("Halo")
+position = Vector2(0, -27.3)
+scale = Vector2(0.25, 0.25)
+
+[node name="NearArm" parent="Chassis" instance=ExtResource("2_arm")]
+position = Vector2(-34, -85)
+
+[node name="Ivy" type="Sprite2D" parent="Chassis"]
+visible = false
+texture = ExtResource("16_ivy")
+position = Vector2(-37, -92)
+centered = false
+offset = Vector2(-63, -29)
+scale = Vector2(0.165, 0.165)
+
+[node name="CargoMount" type="Marker2D" parent="Chassis"]
+position = Vector2(43, -54)
+
+[node name="Basket" type="Sprite2D" parent="Chassis/CargoMount"]
+texture = ExtResource("9_basket")
+scale = Vector2(0.188, 0.188)
+
+[node name="Handle" type="Marker2D" parent="Chassis/CargoMount"]
+position = Vector2(-26, -16)
+
+[node name="Contents" type="Sprite2D" parent="Chassis/CargoMount"]
+texture = ExtResource("10_apple")
+position = Vector2(-11, -19)
+scale = Vector2(0.1, 0.1)
+
+[node name="Fruit" type="Sprite2D" parent="."]
+texture = ExtResource("10_apple")
+visible = false
+scale = Vector2(0.115, 0.115)
+
+[node name="Rim" type="Sprite2D" parent="."]
+texture = ExtResource("9_basket")
+region_enabled = true
+region_rect = Rect2(0, 112, 335, 151)
+offset = Vector2(0, 56)
+scale = Vector2(0.188, 0.188)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": ExtResource("11_clips")}

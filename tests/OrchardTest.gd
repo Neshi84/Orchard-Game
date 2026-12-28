@@ -130,6 +130,38 @@ func _test_restoration() -> bool:
 	await _load_game()
 	assert(game._helpers.size() == 3 and game.workshop.Rewards.pool_for(game.workshop.inventory).size() == 8)
 	assert(not game.workshop.can_restore_frame())
+	return await _test_checkpoints()
+
+func _test_checkpoints() -> bool:
+	paused = true
+	game.gold = 100
+	await _frames(2)
+	var writes := [0]
+	game.workshop.saved.connect(func(): writes[0] += 1)
+	assert(game.crew.gear.toggle(game, game.robot_helper, "tracks"))
+	assert(writes[0] == 1 and game.gold == 90)
+	await _frames(2)
+	assert(writes[0] == 1)
+	# An edit following an immediate save in the same frame still needs a write.
+	game.gold = 81
+	assert(game.workshop.save())
+	game.gold = 82
+	await _frames(2)
+	assert(writes[0] == 3 and game.workshop.orchard.gold == 82)
+	game.gold = 83
+	game.workshop.writable = false
+	assert(not game.workshop.save() and game._save_pending)
+	game.workshop.writable = true
+	await _frames(2)
+	assert(writes[0] == 4 and game.workshop.orchard.gold == 83)
+	paused = false
+	_finish_special()
+	await _frames(2)
+	var before: int = writes[0]
+	game._ship_special()
+	await _frames(2)
+	assert(writes[0] == before + 1 and not game.workshop.special.pending)
+	game.bench.dismiss()
 	return true
 
 func _test() -> bool:

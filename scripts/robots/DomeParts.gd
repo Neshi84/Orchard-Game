@@ -60,14 +60,15 @@ const SHELLS := {
 		1414,955, 1360,964, 1309,968, 1221,968, 1165,964, 1118,956, 1079,945,
 		1061,935, 1055,923],
 }
-# Eye centres and radii in sheet pixels.
-const EYES := {
-	"clockwork": [Vector4(332,310,36,45), Vector4(412,289,23,42)],
-	"signal": [Vector4(790,321,38,44), Vector4(880,306,25,41)],
-	"tesla": [Vector4(1307,331,38,43), Vector4(1399,315,25,40)],
-	"steam": [Vector4(315,813,39,46), Vector4(405,795,25,42)],
-	"beacon": [Vector4(801,816,40,46), Vector4(897,798,26,44)],
-	"vane": [Vector4(1311,825,40,46), Vector4(1401,808,25,42)],
+# Unrotated frame bounds in sheet pixels. Tilt around the centre to follow the face.
+const FRAME_TILT := deg_to_rad(-6.0)
+const GOGGLES := {
+	"clockwork": Rect2(251, 213, 226, 146),
+	"signal": Rect2(699, 221, 252, 148),
+	"tesla": Rect2(1215, 232, 247, 146),
+	"steam": Rect2(222, 711, 250, 152),
+	"beacon": Rect2(705, 712, 262, 154),
+	"vane": Rect2(1219, 721, 251, 153),
 }
 
 const CUTS := {

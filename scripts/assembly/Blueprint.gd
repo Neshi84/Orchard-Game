@@ -13,6 +13,7 @@ var _flash := 0.0
 var _gear := TextureRect.new()
 
 func _ready() -> void:
+	visibility_changed.connect(_update_portrait_processing)
 	size = Vector2(636,476)
 	_gear.visible = preview_width == 0
 	_gear.texture = Art.gear()
@@ -35,13 +36,18 @@ func show_robot(which: String) -> void:
 	model = which
 	# Reuse the actual animated rig without letting the preview forage.
 	portrait = Catalog.MODELS[model].scene.instantiate()
-	portrait.set_physics_process(false)
 	portrait.get_node("ClickArea").mouse_filter = MOUSE_FILTER_IGNORE
 	# Leave a layer between the boiler and blueprint for the far arm.
 	portrait.z_index = 1
 	portrait.position = Vector2(318,410)
 	portrait.scale = Vector2.ONE * 2.1
 	add_child(portrait)
+	portrait.set_physics_process(false)
+	_update_portrait_processing()
+
+func _update_portrait_processing() -> void:
+	if is_instance_valid(portrait):
+		portrait.process_mode = Node.PROCESS_MODE_INHERIT if is_visible_in_tree() else Node.PROCESS_MODE_DISABLED
 
 func select(which: String, state: Progress) -> void:
 	show_robot(which)

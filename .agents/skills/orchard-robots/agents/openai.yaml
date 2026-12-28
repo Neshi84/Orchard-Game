@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rivet Animation and Gear"
+  short_description: "Adjust Rivet poses, attachments and customization"
+  default_prompt: "Use $orchard-robots to check a new arm mount in both facings and the workshop."

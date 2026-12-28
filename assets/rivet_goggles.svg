@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="280" height="176" viewBox="0 0 280 176">
+  <defs>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#955e55"/>
+      <stop offset=".22" stop-color="#f1cfc1"/>
+      <stop offset=".38" stop-color="#986f67"/>
+      <stop offset=".61" stop-color="#72504d"/>
+      <stop offset="1" stop-color="#301414"/>
+    </linearGradient>
+    <linearGradient id="steel" x1=".28" y1="0" x2=".57" y2="1">
+      <stop stop-color="#f5dfd2"/>
+      <stop offset=".15" stop-color="#c7a7a2"/>
+      <stop offset=".38" stop-color="#927977"/>
+      <stop offset=".66" stop-color="#795e5c"/>
+      <stop offset=".92" stop-color="#b39995"/>
+      <stop offset="1" stop-color="#7f5d57"/>
+    </linearGradient>
+    <linearGradient id="lip" x1="0" y1="0" x2=".5" y2="1">
+      <stop stop-color="#fff9ed"/>
+      <stop offset=".38" stop-color="#d6b3ab"/>
+      <stop offset=".64" stop-color="#40201c"/>
+      <stop offset="1" stop-color="#73504c"/>
+    </linearGradient>
+    <linearGradient id="socket" x2=".15" y2="1">
+      <stop stop-color="#341815"/>
+      <stop offset=".4" stop-color="#56312a"/>
+      <stop offset=".84" stop-color="#e6c7b7"/>
+      <stop offset="1" stop-color="#fff5e9"/>
+    </linearGradient>
+    <radialGradient id="ivory" cx=".56" cy=".59" r=".6">
+      <stop stop-color="#fff8e1"/>
+      <stop offset=".71" stop-color="#ffebc5"/>
+      <stop offset=".88" stop-color="#f2d2a0"/>
+      <stop offset="1" stop-color="#b88158"/>
+    </radialGradient>
+    <radialGradient id="stud" cx=".33" cy=".24" r=".76">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".32" stop-color="#f7e1d8"/>
+      <stop offset=".72" stop-color="#b9948d"/>
+      <stop offset="1" stop-color="#61403d"/>
+    </radialGradient>
+    <g id="bolt">
+      <circle cy="2" r="8.5" fill="#351812" opacity=".74"/>
+      <circle r="7.5" fill="url(#stud)" stroke="#67423d" stroke-width="1.5"/>
+      <ellipse cx="-2" cy="-3" rx="2.9" ry="2.2" fill="#fff"/>
+    </g>
+  </defs>
+
+  <!-- Cast shadow, barrel walls and the continuous front bevel. -->
+  <g fill="#461408" opacity=".52">
+    <ellipse cx="81" cy="95" rx="80" ry="80"/>
+    <ellipse cx="201" cy="85" rx="70" ry="74"/>
+  </g>
+  <path fill="url(#edge)" stroke="#280d09" stroke-width="6" d="M5 89C5 45 39 8 87 8Q125 8 148 36C162 14 183 5 205 5C241 5 269 36 269 78S243 151 205 151Q169 151 148 129C134 153 111 166 80 166C38 166 5 133 5 89Z"/>
+  <path fill="url(#steel)" stroke="url(#lip)" stroke-width="3" d="M27 88C27 45 56 12 93 12Q130 12 151 48C162 24 182 9 207 9C239 9 265 39 265 78S240 146 208 146Q173 146 151 116Q131 160 93 160C56 160 27 129 27 88Z"/>
+  <path fill="none" stroke="#fff9ee" stroke-width="4" stroke-linecap="round" d="M29 75Q37 29 77 16M151 47Q164 17 193 11"/>
+  <path fill="#fff9ee" opacity=".55" d="M19 38Q31 22 54 15L69 35L50 50ZM155 28Q165 16 179 13L189 30L172 42Z"/>
+
+  <!-- The two ivory ellipses register the animated pupils and lids. -->
+  <ellipse cx="94" cy="88" rx="51" ry="55" fill="#29110d" stroke="url(#socket)" stroke-width="5"/>
+  <ellipse cx="207" cy="78" rx="38" ry="49" fill="#29110d" stroke="url(#socket)" stroke-width="5"/>
+  <ellipse cx="94" cy="88" rx="43" ry="46" fill="url(#ivory)"/>
+  <ellipse cx="207" cy="78" rx="30" ry="40" fill="url(#ivory)"/>
+  <g>
+    <use xlink:href="#bolt" transform="translate(19 88)"/>
+    <use xlink:href="#bolt" transform="translate(99 22) scale(.55)"/>
+    <use xlink:href="#bolt" transform="translate(57 137) scale(.58)"/>
+    <use xlink:href="#bolt" transform="translate(96 151) scale(.49)"/>
+    <use xlink:href="#bolt" transform="translate(128 137) scale(.41)"/>
+    <use xlink:href="#bolt" transform="translate(211 18) scale(.52)"/>
+    <use xlink:href="#bolt" transform="translate(208 137) scale(.46)"/>
+    <use xlink:href="#bolt" transform="translate(231 130) scale(.38)"/>
+  </g>
+</svg>

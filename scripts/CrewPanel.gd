@@ -137,7 +137,9 @@ func _refresh() -> void:
 	var job := crew.job(selected)
 	_name.text = crew.gear.display_name(selected)
 	_name.tooltip_text = selected.get_meta("crew_id")
-	_head.style = crew.gear.profile(selected).head
+	var data := crew.gear.profile(selected)
+	_head.skin_id = data.skin
+	_head.style = data.head if data.skin == crew.gear.ORIGINAL else _head.DEFAULT
 	_head.phase = selected.artwork.head.phase
 	_head.queue_redraw()
 	_status.text = "%s\n%s" % [crew.gear.tool_name(selected), selected.get_node("TaskBadge/Status").text]

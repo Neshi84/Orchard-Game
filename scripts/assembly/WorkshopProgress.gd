@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal saved
+
 const Inventory = preload("res://scripts/assembly/PartsInventory.gd")
 const Assembly = preload("res://scripts/assembly/RobotAssembly.gd")
 const Rewards = preload("res://scripts/assembly/PartRewards.gd")
@@ -79,7 +81,9 @@ func save() -> bool:
 		err = DirAccess.rename_absolute(path + ".tmp", path)
 	if err != OK:
 		push_error("Could not save robot progress (%s)" % error_string(err))
-	return err == OK
+		return false
+	saved.emit()
+	return true
 
 # Read-only menu probe. Older saves may contain just the workshop.
 static func can_continue(file: String = SAVE_PATH) -> bool:

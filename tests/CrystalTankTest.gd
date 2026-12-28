@@ -99,6 +99,7 @@ func _run() -> void:
 	assert(received == [&"pear", &"plum", &"apple", &"plum", &"pear", &"apple"])
 	assert(game.bottle_counts.apple == 4 and game.bottle_counts.pear == 2 and game.bottle_counts.plum == 2)
 	assert(station.artwork._tank._count == 0 and station.state == station.State.IDLE)
+	await _test_tank_redraws()
 	game.queue_free()
 	await process_frame
 	# Let the audio mixer release the last pickup sound.
@@ -107,3 +108,22 @@ func _run() -> void:
 	DirAccess.remove_absolute(path)
 	print("Crystal tank upgrade, capacity, overflow, save and queue tests passed")
 	quit()
+
+func _test_tank_redraws() -> void:
+	var tank = station.artwork._tank
+	game._camera.pan_to(960)
+	await _frames(4)
+	var draws := [0, 0]
+	tank.draw.connect(func(): draws[0] += 1)
+	tank._glass.draw.connect(func(): draws[1] += 1)
+	await _frames(4)
+	assert(draws[0] == 0 and draws[1] > 0)
+	game._camera.pan_to(-960)
+	await _frames(2)
+	var before: int = draws[1]
+	var clock: float = tank._time
+	await _frames(4)
+	assert(draws[1] == before and tank._time > clock)
+	game._camera.pan_to(960)
+	await _frames(2)
+	assert(draws[1] > before)

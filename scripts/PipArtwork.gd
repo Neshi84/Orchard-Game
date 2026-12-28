@@ -3,6 +3,7 @@ extends Node2D
 const DIP := 0.23
 const BEAK_ANGLE := 0.14
 const EXTENDED := Vector2(1.62, 1.12)
+const PERCH_BOUNDS := Rect2(-140, -135, 280, 270)
 
 var flying := false
 var bank := 0.0
@@ -11,6 +12,7 @@ var level := 0.0
 var _time := 0.0
 var _wing_speed := 0.0
 var _blink_in := 2.0
+var _had_glints := false
 
 @onready var rig: Node2D = $Facing/Rig
 @onready var near_wing: Sprite2D = $Facing/Rig/NearWing
@@ -34,8 +36,19 @@ func _process(delta: float) -> void:
 	_blink_in -= delta
 	if _blink_in < -0.16:
 		_blink_in = randf_range(2.2, 4.5)
-	var blink := clampf(1.0 - absf(_blink_in + 0.08) / 0.08, 0.0, 1.0)
 	_wing_speed = move_toward(_wing_speed, 1.0 if flying else 0.0, delta * 5.5)
+	# Keep flight and contact poses live. Only skip the settled perch.
+	if _wing_speed == 0.0 and reach == 0.0 and not _had_glints:
+		if not get_viewport_rect().intersects(get_global_transform_with_canvas() * PERCH_BOUNDS):
+			return
+	_pose()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and is_node_ready():
+		_pose()
+
+func _pose() -> void:
+	var blink := clampf(1.0 - absf(_blink_in + 0.08) / 0.08, 0.0, 1.0)
 	var beat := _time * TAU * 6.3
 	var bob := sin(_time * 5.4)
 	near_wing.rotation = lerpf(-1.13, -0.22 + 0.79 * sin(beat), _wing_speed)
@@ -50,8 +63,9 @@ func _process(delta: float) -> void:
 	glass.set_shader_parameter("blink", blink)
 	glass.set_shader_parameter("tilt", rig.rotation)
 	glass.set_shader_parameter("fill", level)
-	if reach > 0.0:
+	if reach >= 0.8 or _had_glints:
 		queue_redraw()
+	_had_glints = reach >= 0.8
 
 func _draw() -> void:
 	# A few glints around the point of contact, clear of the fruit label.

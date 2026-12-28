@@ -9,9 +9,15 @@ const CUTS := {
 	"right_hand": [999,631, 1040,584, 1130,610, 1285,624, 1285,900, 1021,900, 1021,718, 1002,676],
 }
 
+var _head: Node2D
 var part := "":
 	set(value):
 		part = value
+		if part == "rivet/head" and not _head:
+			_head = Rivet.Head.new()
+			add_child(_head)
+		if _head:
+			_head.visible = part == "rivet/head"
 		queue_redraw()
 
 static func gear() -> AtlasTexture:
@@ -29,6 +35,10 @@ func _draw() -> void:
 		return
 	var slot := part.get_slice("/", 1)
 	var factor := minf(size.x, size.y) / 100.0
+	if _head and _head.visible:
+		_head.position = size / 2
+		_head.scale = Vector2.ONE * (factor * 1.12)
+		return
 	draw_set_transform(size / 2, 0, Vector2.ONE * factor)
 	if Attachments.is_reward(part):
 		var region: Rect2 = Attachments.ITEMS[slot].icon
@@ -54,13 +64,6 @@ func _ground_arm(slot: String) -> void:
 
 func _rivet(slot: String) -> void:
 	match slot:
-		"head":
-			draw_texture_rect_region(Rivet.PARTS, Rect2(-49,-39,98,78), Rivet.HEAD)
-			for x in [-5, 23]:
-				draw_circle(Vector2(x,7), 10, Color("#fff3d6"), true, -1, true)
-				draw_circle(Vector2(x+3,7), 6, Rivet.INK, true, -1, true)
-				draw_circle(Vector2(x+1,4), 1.8, Color.WHITE)
-			draw_arc(Vector2(9,13), 7, 0.3, PI-0.3, 18, Rivet.INK, 3.5, true)
 		"body":
 			draw_texture_rect_region(Rivet.PARTS, Rect2(-49,-43,98,86), Rivet.BOILER)
 			draw_line(Vector2(12,3), Vector2(24,-12), Rivet.INK, 3, true)

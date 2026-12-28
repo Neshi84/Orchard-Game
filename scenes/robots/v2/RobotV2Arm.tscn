@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/robots/v2/RobotV2Arm.gd" id="1_arm"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/upper_arm.png" id="2_upper"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/forearm.png" id="3_fore"]
+[ext_resource type="Texture2D" path="res://assets/robots/v2/finger.png" id="4_finger"]
+
+[node name="Arm" type="Node2D"]
+script = ExtResource("1_arm")
+
+[node name="Shoulder" type="Node2D" parent="."]
+
+[node name="Elbow" type="Node2D" parent="Shoulder"]
+position = Vector2(28, 0)
+
+[node name="Shaft" type="Sprite2D" parent="Shoulder/Elbow"]
+position = Vector2(14, 0)
+region_enabled = true
+region_rect = Rect2(244, 0, 20, 126)
+centered = false
+offset = Vector2(0, -64)
+scale = Vector2(1, 0.104)
+texture = ExtResource("3_fore")
+
+[node name="Sleeve" type="Sprite2D" parent="Shoulder/Elbow"]
+texture = ExtResource("3_fore")
+region_enabled = true
+region_rect = Rect2(0, 0, 242, 126)
+centered = false
+offset = Vector2(-16, -64)
+scale = Vector2(0.104, 0.104)
+
+[node name="Wrist" type="Node2D" parent="Shoulder/Elbow"]
+position = Vector2(28, 0)
+
+[node name="ToolMount" type="Marker2D" parent="Shoulder/Elbow/Wrist"]
+
+[node name="TopJaw" type="Sprite2D" parent="Shoulder/Elbow/Wrist/ToolMount"]
+texture = ExtResource("4_finger")
+centered = false
+offset = Vector2(-66, -67)
+scale = Vector2(0.07, 0.07)
+
+[node name="BottomJaw" type="Sprite2D" parent="Shoulder/Elbow/Wrist/ToolMount"]
+texture = ExtResource("4_finger")
+centered = false
+offset = Vector2(-66, -67)
+scale = Vector2(0.07, -0.07)
+
+[node name="Contact" type="Marker2D" parent="Shoulder/Elbow/Wrist/ToolMount"]
+position = Vector2(13, 0)
+
+[node name="Bearing" type="Sprite2D" parent="Shoulder/Elbow/Wrist"]
+texture = ExtResource("3_fore")
+region_enabled = true
+region_rect = Rect2(295, 0, 105, 126)
+centered = false
+offset = Vector2(-59, -65)
+scale = Vector2(0.11, 0.11)
+
+[node name="UpperArm" type="Sprite2D" parent="Shoulder"]
+texture = ExtResource("2_upper")
+centered = false
+offset = Vector2(-54, -81)
+rotation = -0.0325
+scale = Vector2(0.1014, 0.11)

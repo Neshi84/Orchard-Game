@@ -51,6 +51,7 @@ func _test_heads() -> bool:
 	var second = game.get_node("Rivet")
 	var original_task = first.task
 	var gold: int = game.gold
+	assert(game.bench.customizer == null)
 	game.bench.customize(first)
 	var page = game.bench.customizer
 	var portrait = page.preview.portrait.artwork
@@ -79,8 +80,53 @@ func _test_heads() -> bool:
 	page.actions.shaker.mouse_entered.emit()
 	assert(page.preview.portrait.artwork.head.style == "vane")
 	assert(second.artwork.head.style == "vane" and second.artwork.fitting)
+	assert(not page.preview.portrait.is_physics_processing())
+	var hidden_time: float = page.preview.portrait.artwork._time
 	game.bench.dismiss()
-	return first.artwork.head.style == "clockwork"
+	for i in 4:
+		await process_frame
+	assert(page.preview.portrait.artwork._time == hidden_time)
+	game.bench.customize(second)
+	assert(game.bench.customizer == page)
+	var reopened: float = page.preview.portrait.artwork._time
+	for i in 4:
+		await process_frame
+	assert(paused and page.preview.portrait.artwork._time > reopened)
+	return first.artwork.head.style == "clockwork" and await _test_rename(page)
+
+func _test_rename(page) -> bool:
+	var id: String = page.selected.get_meta("crew_id")
+	var writes := [0]
+	var count := func(): writes[0] += 1
+	game.workshop.saved.connect(count)
+	for value in ["B", "Bo", "Bot"]:
+		page.nickname.text_changed.emit(value)
+		await process_frame
+	assert(writes[0] == 0 and game.crew.gear.profile(page.selected).nickname == "Bot")
+	for i in 24:
+		await process_frame
+	assert(writes[0] == 1 and game.workshop.orchard.gear.profiles[id].nickname == "Bot")
+	# A checkpoint while typing also satisfies the pending rename.
+	page.nickname.text_changed.emit("Bolt")
+	assert(game.workshop.save())
+	for i in 24:
+		await process_frame
+	assert(writes[0] == 2 and game.workshop.orchard.gear.profiles[id].nickname == "Bolt")
+	page.nickname.text_changed.emit("Spark")
+	page._cycle(1)
+	await process_frame
+	assert(writes[0] == 3 and game.workshop.orchard.gear.profiles[id].nickname == "Spark")
+	page._cycle(-1)
+	page.nickname.grab_focus()
+	page.nickname.text_changed.emit("  Rusty  ")
+	page.nickname.release_focus()
+	await process_frame
+	assert(writes[0] == 4 and game.workshop.orchard.gear.profiles[id].nickname == "Rusty")
+	page.nickname.text_changed.emit("")
+	game.bench.dismiss()
+	await process_frame
+	game.workshop.saved.disconnect(count)
+	return writes[0] == 5 and game.workshop.orchard.gear.profiles[id].nickname == ""
 
 func _test_bench() -> bool:
 	var gear = game.crew.gear

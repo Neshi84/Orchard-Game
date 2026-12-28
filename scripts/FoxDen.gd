@@ -9,12 +9,15 @@ const COIN = preload("res://assets/gold_coin.svg")
 const TAIL = preload("res://assets/fox.png")
 const THEME = preload("res://assets/robot_picker_theme.tres")
 const LANTERNS := [Color("#ffac35"), Color("#5ce2ee"), Color("#ff738c")]
+const EFFECT_BOUNDS := Rect2(-145, -190, 350, 190)
 const INK := Color("#45210f")
 
 var stash: Array[String] = []
 var lanterns := 0
 var away := false
 var _time := 0.0
+var _blink := 0.0
+var _had_decorations := false
 var _button := Button.new()
 var _search := Button.new()
 var _toast := Label.new()
@@ -147,15 +150,29 @@ func _process(delta: float) -> void:
 	_time += delta
 	_tail.visible = not away and fmod(_time, 10.0) < 7.1
 	_tail.rotation = -0.28 + sin(_time * 2.5) * 0.045
-	queue_redraw()
+	if get_viewport_rect().intersects(get_global_transform_with_canvas() * EFFECT_BOUNDS):
+		_update_effects()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and is_node_ready():
+		_update_effects()
+
+func _update_effects() -> void:
+	var eyes := 0.0
+	if not away and not _tail.visible:
+		eyes = smoothstep(0.0, 0.25, absf(fmod(_time, 10.0) - 8.8))
+	var decorated := lanterns > 0 or not stash.is_empty()
+	if decorated or _had_decorations or eyes != _blink:
+		queue_redraw()
+	_had_decorations = decorated
+	_blink = eyes
 
 func _draw() -> void:
-	if not away and not _tail.visible:
-		var blink := smoothstep(0.0, 0.25, absf(fmod(_time, 10.0) - 8.8))
+	if _blink > 0.0:
 		for x in [-28, 12]:
-			_glow(Vector2(x,-67), Color("#ffaa1c"), 19 * blink)
-			draw_circle(Vector2(x,-67), 6 * blink, Color("#ffde65"), true, -1, true)
-			draw_circle(Vector2(x-1,-67), 3 * blink, INK, true, -1, true)
+			_glow(Vector2(x,-67), Color("#ffaa1c"), 19 * _blink)
+			draw_circle(Vector2(x,-67), 6 * _blink, Color("#ffde65"), true, -1, true)
+			draw_circle(Vector2(x-1,-67), 3 * _blink, INK, true, -1, true)
 	for i in lanterns:
 		var p: Vector2 = [Vector2(-102,-129),Vector2(92,-125),Vector2(-7,-169)][i]
 		var tint: Color = LANTERNS[i]

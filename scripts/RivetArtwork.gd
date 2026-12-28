@@ -4,6 +4,7 @@ extends Node2D
 const PARTS := preload("res://assets/rivet.png")
 const BOILER := Rect2(208, 12, 551, 484)
 const Head = preload("res://scripts/robots/RivetHead.gd")
+const RivetSkin = preload("res://scripts/robots/RivetSkin.gd")
 const HEAD := Head.HEAD
 const STACK := Rect2(1468, 72, 240, 405)
 const BOOT := Rect2(52, 508, 340, 286)
@@ -16,6 +17,8 @@ const THROW := Vector2(80, -146)
 const CATCH := Vector2(-62, -61)
 const SHOULDER := Vector2(47, -82)
 const ENGINE_MOUNT := Vector2(-50, -116)
+# Body, bucket and boots. A reaching arm can extend beyond this rectangle.
+const BODY_BOUNDS := Rect2(-130, -190, 260, 205)
 const FRUIT_CENTER := Vector2(0, 5)
 const INK := Color("#371408")
 const GearArt = preload("res://scripts/assembly/GearArt.gd")
@@ -68,20 +71,35 @@ var _body := Vector2.ZERO
 var _basket := Vector2.ZERO
 var _catch_position := Vector2.ZERO
 var _extension := 0.0
+# Capture the body's pose before physics tweens advance the tool and fruit.
+# Only the final tick's drawing commands are needed for the rendered frame.
+var _arm_end := REST
+var _pose_pressure := 0.0
+var _bucket_extension := 0.0
+var _leaf_drift := -1.0
+var _glint := 0.0
+var _effect_position := Vector2.ZERO
 var _bucket_size: Vector2:
-	get: return Vector2(54, 44).lerp(Vector2(90, 54), _extension)
+	get: return Vector2(54, 44).lerp(Vector2(90, 54), _bucket_extension)
 var _moving := false
 var _nod := 0.0
 var _nap := 0.0
 var _idle_gaze := REST
 var idle := IdleGestures.new()
 var head := Head.new()
+var skin: RivetSkin
+var _pose_changed := true
+var _had_foreground := false
+var _stack := Node2D.new()
+var _gauge := Node2D.new()
 
 @onready var arms: GroundArms = $GroundArms
 @onready var steam: CPUParticles2D = $Steam
 @onready var foreground: Node2D = $Foreground
 
 func _ready() -> void:
+	# Draw after the camera and the last physics step of this frame.
+	process_priority = 1
 	foreground.draw.connect(_draw_foreground)
 	material = ShaderMaterial.new()
 	material.shader = ENAMEL
@@ -95,6 +113,18 @@ func _ready() -> void:
 	move_child(clamp_head, $HeldFruit.get_index())
 	tracks.position = Vector2(0, -18)
 	engine.position = ENGINE_MOUNT
+	# Keep the fixed outlines in their original paint order. The shadow
+	# sits over the tracks, the stack behind the boiler and the dial on top.
+	var shadow := Node2D.new()
+	shadow.show_behind_parent = true
+	shadow.draw.connect(_draw_shadow.bind(shadow))
+	add_child(shadow)
+	_stack.show_behind_parent = true
+	_stack.draw.connect(_draw_stack)
+	add_child(_stack)
+	_gauge.draw.connect(_draw_gauge)
+	add_child(_gauge)
+	move_child(_gauge, 0)
 
 func mount(visual: Script, bucket: bool) -> void:
 	has_bucket = bucket
@@ -111,18 +141,30 @@ func mount(visual: Script, bucket: bool) -> void:
 		claw = REST
 		_gaze = REST
 	_pose_tool()
-	queue_redraw()
-	foreground.queue_redraw()
+	_prepare_pose()
+	if get_tree().paused:
+		_redraw_pose()
 
-func configure(parts: Array, paint: Color) -> void:
+func configure(parts: Array, paint: Color, skin_id := Gear.ORIGINAL) -> void:
 	shaker = "shaker" in parts
 	vacuum.visible = "vacuum" in parts
 	tracks.visible = "tracks" in parts
 	boost.equip("experimental" in parts)
 	engine.kind = "experimental" if boost.enabled else "twin"
 	engine.visible = boost.enabled or "twin" in parts
-	engine.queue_redraw()
 	material.set_shader_parameter("enamel", paint)
+	_stack.visible = not engine.visible and skin_id == Gear.ORIGINAL
+	if head.skin_id == skin_id:
+		return
+	head.skin_id = skin_id
+	steam.visible = skin_id == Gear.ORIGINAL or skin_id == "racer"
+	if skin:
+		skin.free()
+		skin = null
+	if skin_id != Gear.ORIGINAL:
+		skin = RivetSkin.new(skin_id)
+		add_child(skin)
+	_redraw_pose()
 
 func walk(distance: float) -> void:
 	_moving = true
@@ -162,10 +204,54 @@ func _physics_process(delta: float) -> void:
 		_basket = _basket.lerp(_catch_position, _extension)
 		_basket.y += 9 * sin(PI * _extension)
 	engine.position = _body + ENGINE_MOUNT
-	steam.position = engine.position + Vector2(-6, -20)
+	if steam.visible:
+		steam.position = _body + Vector2(-63, -128) if skin else engine.position + Vector2(-6, -20)
 	_pose_tool()
+	_prepare_pose()
+
+func _prepare_pose() -> void:
+	_pose_changed = true
+	if fitting or shaker:
+		_arm_end = clamp_head.position if shaker else fitting.position
+	_pose_pressure = pressure
+	_bucket_extension = _extension
+	_leaf_drift = _drift if leaf else -1.0
+	_glint = sparkle
+	if leaf or sparkle > 0.0:
+		_effect_position = to_local(arms.held.global_position) if arms.held.visible else claw
+
+func _process(_delta: float) -> void:
+	# Catch-up ticks must still move the wrist and held fruit at physics rate.
+	if not _pose_changed or not is_visible_in_tree():
+		return
+	# Leave the pending pose intact until the camera can see it again.
+	var bounds := BODY_BOUNDS.expand(_arm_end).expand(claw).expand(_basket).grow(64.0)
+	if not get_viewport_rect().intersects(get_global_transform_with_canvas() * bounds):
+		return
+	_redraw_pose()
+
+func _notification(what: int) -> void:
+	# Planting can pan the camera while the orchard is paused.
+	if what == NOTIFICATION_PAUSED and _pose_changed and is_node_ready() and is_visible_in_tree():
+		_redraw_pose()
+
+func _redraw_pose() -> void:
+	_pose_changed = false
+	if skin:
+		skin.pose(_body, _time, _stride)
+	if _stack.visible:
+		_stack.position = _body
+	_gauge.position = _body + (skin.dial if skin else Vector2(14, -68))
+	_gauge.rotation = lerpf(-2.6, -0.56, maxf(_pose_pressure, boost.charge))
 	queue_redraw()
-	foreground.queue_redraw()
+	var has_foreground := has_bucket or (not shaker and (_leaf_drift >= 0.0 or _glint > 0.0))
+	if has_foreground or _had_foreground:
+		foreground.queue_redraw()
+	_had_foreground = has_foreground
+	var tool: Node2D = clamp_head if shaker else fitting
+	if tool and tool.grip != grip:
+		tool.grip = grip
+		tool.queue_redraw()
 
 func _pose_tool() -> void:
 	if vacuum.visible:
@@ -177,8 +263,6 @@ func _pose_tool() -> void:
 		return
 	tool.position = _wrist()
 	tool.rotation = (claw - tool.position).angle()
-	tool.grip = grip
-	tool.queue_redraw()
 
 func _shoulder(side := 1.0) -> Vector2:
 	return _body + Vector2(side * SHOULDER.x, SHOULDER.y)
@@ -434,41 +518,45 @@ func _part(region: Rect2, center: Vector2, size: Vector2, angle := 0.0) -> void:
 	draw_set_transform(center, angle)
 	draw_texture_rect_region(PARTS, Rect2(-size * 0.5, size), region)
 
+func _draw_shadow(canvas: Node2D) -> void:
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.135))
+	canvas.draw_circle(Vector2.ZERO, 58.0, Color(0.18, 0.08, 0.0, 0.32), true, -1, true)
+
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.135))
-	draw_circle(Vector2.ZERO, 58.0, Color(0.18, 0.08, 0.0, 0.32), true, -1, true)
 	if not tracks.visible:
 		for side in [1.0, -1.0]:
 			var lift := maxf(-sin(_phase) * side, 0.0) * _stride
-			var foot := Vector2(side * (22 + 14 * cos(_phase) * _stride + 4 * pressure), -18 - 11 * lift)
+			var foot := Vector2(side * (22 + 14 * cos(_phase) * _stride + 4 * _pose_pressure), -18 - 11 * lift)
 			_part(BOOT, foot, Vector2(44, 37), -0.32 * lift * cos(_phase))
-	if not engine.visible:
-		_draw_stack()
 	if fitting or shaker:
+		if skin:
+			_part(GEAR, _shoulder(), Vector2(24, 24), _pose_pressure)
 		_draw_arm()
-	_part(BOILER, _body + Vector2(0, -64), Vector2(98, 86))
-	_draw_gauge()
+	if skin:
+		draw_set_transform(_body)
+		draw_texture_rect_region(RivetSkin.ATLAS, RivetSkin.TANK, skin.boiler)
+	else:
+		_part(BOILER, _body + Vector2(0, -64), Vector2(98, 86))
 	if not has_bucket:
 		return
 	var axle := _shoulder(-1.0)
-	var elbow := _basket.lerp(Vector2(-55, -32), _extension)
+	var elbow := _basket.lerp(Vector2(-55, -32), _bucket_extension)
 	var bar := elbow - axle
 	_part(TUBE, axle + bar * 0.5, Vector2(bar.length(), 12), bar.angle())
-	if _extension > 0.0:
+	if _bucket_extension > 0.0:
 		var rail := _basket - elbow
 		_part(TUBE, elbow + rail * 0.5, Vector2(rail.length(), 10), rail.angle())
 		_part(TUBE, elbow + rail * 0.25, Vector2(rail.length() / 2, 14), rail.angle())
 		_part(CUFF, elbow + rail * 0.5, Vector2(10, 17), rail.angle())
-		_part(GEAR, elbow, Vector2(20, 20), _extension * TAU)
-	_part(GEAR, axle, Vector2(36, 35), pressure * 1.65 + _phase * 0.25)
+		_part(GEAR, elbow, Vector2(20, 20), _bucket_extension * TAU)
+	_part(GEAR, axle, Vector2(36, 35), _pose_pressure * 1.65 + _phase * 0.25)
 	_part(BASKET, _basket, _bucket_size)
 
 func _draw_gauge() -> void:
-	draw_set_transform(_body + Vector2(14, -68), lerpf(-2.6, -0.56, maxf(pressure, boost.charge)))
-	draw_line(Vector2(-3, 0), Vector2(10.5, 0), INK, 3.0, true)
-	draw_line(Vector2.ZERO, Vector2(10, 0), Color("#d62b14"), 1.6, true)
-	draw_circle(Vector2.ZERO, 3.2, INK, true, -1, true)
-	draw_circle(Vector2.ZERO, 2.0, Color("#ffbe3c"), true, -1, true)
+	_gauge.draw_line(Vector2(-3, 0), Vector2(10.5, 0), INK, 3.0, true)
+	_gauge.draw_line(Vector2.ZERO, Vector2(10, 0), Color("#d62b14"), 1.6, true)
+	_gauge.draw_circle(Vector2.ZERO, 3.2, INK, true, -1, true)
+	_gauge.draw_circle(Vector2.ZERO, 2.0, Color("#ffbe3c"), true, -1, true)
 
 func _wrist() -> Vector2:
 	# Rotate around the held fruit so the pads stay centered on its skin.
@@ -477,7 +565,7 @@ func _wrist() -> Vector2:
 
 func _draw_arm() -> void:
 	var shoulder := _shoulder()
-	var axis := _wrist() - shoulder
+	var axis := _arm_end - shoulder
 	var length := axis.length()
 	draw_set_transform(shoulder, axis.angle())
 	var x := 0.0
@@ -492,15 +580,15 @@ func _draw_arm() -> void:
 	draw_texture_rect_region(PARTS, Rect2(length - 9, -11, 14, 22), CUFF)
 
 func _draw_stack() -> void:
-	var center := _body + Vector2(-51, -111)
+	var center := Vector2(-51, -111)
 	var socket := center + Vector2(0,20).rotated(-0.18)
-	var seat := _body + Vector2(-39,-83)
-	draw_set_transform(Vector2.ZERO)
-	draw_line(seat,socket,INK,11,true)
-	draw_line(seat,socket,Color("#db8123"),6,true)
-	draw_circle(seat,6,INK,true,-1,true)
-	draw_circle(seat,4.4,Color("#ef9624"),true,-1,true)
-	_part(STACK, center, Vector2(30,52), -0.18)
+	var seat := Vector2(-39,-83)
+	_stack.draw_line(seat,socket,INK,11,true)
+	_stack.draw_line(seat,socket,Color("#db8123"),6,true)
+	_stack.draw_circle(seat,6,INK,true,-1,true)
+	_stack.draw_circle(seat,4.4,Color("#ef9624"),true,-1,true)
+	_stack.draw_set_transform(center, -0.18)
+	_stack.draw_texture_rect_region(PARTS, Rect2(-15,-26,30,52), STACK)
 
 func _draw_foreground() -> void:
 	if has_bucket:
@@ -508,20 +596,20 @@ func _draw_foreground() -> void:
 		foreground.draw_texture_rect_region(PARTS, rim, Rect2(772, 620, 351, 175))
 	if shaker:
 		return
-	if leaf:
-		var pos := claw + Vector2(22 * sin(_drift * PI), 76 * _drift)
-		var size := 1.0 - smoothstep(0.72, 1.0, _drift)
-		foreground.draw_set_transform(pos, -0.65 + 4.0 * _drift, Vector2(1, 0.5) * size)
+	if _leaf_drift >= 0.0:
+		var pos := _effect_position + Vector2(22 * sin(_leaf_drift * PI), 76 * _leaf_drift)
+		var size := 1.0 - smoothstep(0.72, 1.0, _leaf_drift)
+		foreground.draw_set_transform(pos, -0.65 + 4.0 * _leaf_drift, Vector2(1, 0.5) * size)
 		foreground.draw_circle(Vector2.ZERO, 13, Color("#28400e"))
 		foreground.draw_circle(Vector2.ZERO, 11, Color("#96c632"))
 		foreground.draw_line(Vector2(-10, 0), Vector2(12, 0), Color("#436515"), 2.0)
-	if sparkle > 0.0:
-		_draw_glints(to_local(arms.held.global_position) if arms.held.visible else claw)
+	if _glint > 0.0:
+		_draw_glints(_effect_position)
 
 func _draw_glints(point: Vector2) -> void:
 	for side in [-1, 1]:
 		var p := point + Vector2(side * 34, -14 + side * 8)
-		foreground.draw_set_transform(p, 0.0, Vector2.ONE * sparkle)
+		foreground.draw_set_transform(p, 0.0, Vector2.ONE * _glint)
 		foreground.draw_colored_polygon(PackedVector2Array([Vector2(-10, 0), Vector2(-2, -2),
 			Vector2(0, -14), Vector2(2, -2), Vector2(10, 0), Vector2(2, 2),
 			Vector2(0, 14), Vector2(-2, 2)]), Color("#fff8aa"))

@@ -29,6 +29,7 @@ var _sniffed: Node2D
 var _fox: Node2D
 var _sleep := 1.0
 var _belly := 0.0
+var _twitch := 0.0
 
 @onready var visual: MeshInstance2D = $Visual
 @onready var animation: ShaderMaterial = visual.material
@@ -76,16 +77,28 @@ func _clicked(event: InputEvent) -> void:
 		$Squeal.play()
 		_enter(State.HOME)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and state in [State.SLEEP, State.NAP]:
+		queue_redraw()
+
 func _physics_process(delta: float) -> void:
 	_elapsed += delta
 	var resting := state == State.SLEEP or state == State.NAP
-	_sleep = move_toward(_sleep, 1.0 if resting else 0.0, delta * 3.0)
-	_belly = move_toward(_belly, float(eaten) / appetite if state != State.SLEEP else 0.0, delta * 1.6)
-	animation.set_shader_parameter("asleep", _sleep)
-	animation.set_shader_parameter("fullness", _belly)
-	var twitch := maxf(sin(fmod(_elapsed, 3.4) * 15.0), 0.0) if fmod(_elapsed, 3.4) < 0.42 else 0.0
-	animation.set_shader_parameter("twitch", twitch)
-	if resting or _sleep > 0:
+	var asleep := 1.0 if resting else 0.0
+	if _sleep != asleep:
+		_sleep = move_toward(_sleep, asleep, delta * 3.0)
+		animation.set_shader_parameter("asleep", _sleep)
+	var fullness := float(eaten) / appetite if state != State.SLEEP else 0.0
+	if _belly != fullness:
+		_belly = move_toward(_belly, fullness, delta * 1.6)
+		animation.set_shader_parameter("fullness", _belly)
+	var phase := fmod(_elapsed, 3.4)
+	var twitch := maxf(sin(phase * 15.0), 0.0) if phase < 0.42 else 0.0
+	if _twitch != twitch:
+		_twitch = twitch
+		animation.set_shader_parameter("twitch", twitch)
+	# Entering another state clears the sleep letters in _enter().
+	if resting and get_viewport_rect().intersects(get_global_transform_with_canvas() * Rect2(-90,-155,180,160)):
 		queue_redraw()
 	if not _scared and state in [State.FORAGE, State.EAT, State.SHADE, State.NAP, State.HOME, State.SNIFF]:
 		_check_neighbors()
@@ -154,7 +167,9 @@ func _forage(delta: float) -> void:
 		_search_in = 0.15
 		var best := INF
 		for tree in _trees:
-			for fruit in tree.get_fallen_fruits():
+			for fruit in tree.active_fruits:
+				if not fruit.is_on_ground():
+					continue
 				var distance := absf(fruit.global_position.x - global_position.x)
 				if distance < best:
 					best = distance

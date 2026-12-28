@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orchard Interface"
+  short_description: "Design and verify Godot menu and workshop controls"
+  default_prompt: "Use $orchard-ui to review keyboard focus and clipping in the settings panel."

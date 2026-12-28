@@ -1,2 +1,8 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+
+# Keep source pixels and audio byte-for-byte. Sidecars and SVG remain text.
+*.png binary
+*.jpeg binary
+*.jpg binary
+*.wav binary

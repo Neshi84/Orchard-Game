@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orchard Performance"
+  short_description: "Measure simulation and rendering across crew sizes"
+  default_prompt: "Use $orchard-performance to compare 8 and 24 mixed Rivets and identify the bottleneck."

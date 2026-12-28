@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orchard Regression Tests"
+  short_description: "Build and diagnose isolated SceneTree tests"
+  default_prompt: "Use $orchard-tests to add a regression test for cancelling a menu confirmation."

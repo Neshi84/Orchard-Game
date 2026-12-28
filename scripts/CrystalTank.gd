@@ -6,11 +6,27 @@ const FRUIT := preload("res://scripts/FruitLabel.gd").FRUIT_TEXTURES
 const INK := Color("#391606")
 const PITCH := 38.0
 
+# Includes the raised cap and the rightmost spout at maximum capacity.
+const BOUNDS := Rect2(-10, -218, 155, 280)
+
 var rise := 0.0
 var _contents: Array[StringName] = []
 var _time := 0.0
 var _arrivals: Array[float] = []
 var _count := 0
+var _last_rise := -1.0
+var _animate_until := 0.0
+var _glass: Node2D
+var _counter: Node2D
+
+func _build_layers() -> void:
+	_glass = Node2D.new()
+	_glass.show_behind_parent = true
+	_glass.draw.connect(_draw_glass)
+	add_child(_glass)
+	_counter = Node2D.new()
+	_counter.draw.connect(_draw_value)
+	add_child(_counter)
 
 func display(contents: Array[StringName]) -> void:
 	if contents == _contents:
@@ -23,24 +39,50 @@ func display(contents: Array[StringName]) -> void:
 			_count += 1
 			if i >= old_size or contents[i] != _contents[i]:
 				_arrivals[i] = _time
+				_animate_until = _time + 0.32
 	_contents = contents
+	if not _glass:
+		_build_layers()
+	_glass.visible = not _contents.is_empty()
+	_counter.visible = _glass.visible
+	_counter.queue_redraw()
 	queue_redraw()
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
-	queue_redraw()
+	if get_viewport_rect().intersects(get_global_transform_with_canvas() * BOUNDS):
+		_update_art()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and is_visible_in_tree():
+		_update_art()
+
+func _update_art() -> void:
+	if _contents.is_empty():
+		return
+	_glass.queue_redraw()
+	if rise != _last_rise:
+		_last_rise = rise
+		queue_redraw()
+	if _animate_until > 0.0:
+		queue_redraw()
+		if _time >= _animate_until:
+			_animate_until = 0.0
+	if _count == _contents.size():
+		_counter.queue_redraw()
+
+func _draw_glass() -> void:
+	var height := 84.0 + rise
+	_glass.draw_texture_rect_region(GLASS, Rect2(1, 16 - height, 86, height),
+		Rect2(0, (168 - height) * 3, 258, height * 3))
+	_draw_bubbles(height)
 
 func _draw() -> void:
 	if _contents.is_empty():
 		return
-	# Cut the original cap, feet and spout from the same sheet as the starter.
-	# Only the cap rises. The spout lines up with the bottle at every height.
-	var height := 84.0 + rise
-	draw_texture_rect_region(GLASS, Rect2(1, 16 - height, 86, height),
-		Rect2(0, (168 - height) * 3, 258, height * 3))
-	_draw_bubbles(height)
+	# Keep the slots and brass over the moving bubbles.
 	if _contents.size() >= 6:
 		for x in [6, 82]:
 			draw_line(Vector2(x, -65 - rise), Vector2(x, 15), INK, 6, true)
@@ -61,8 +103,8 @@ func _draw_bubbles(height: float) -> void:
 		var t := fposmod(_time * (17 + i % 5 * 3) + i * 37, height)
 		var at := Vector2(13 + (i * 23) % 63 + 2 * sin(i + _time * 3), 16 - t)
 		var radius := (1.5 + i % 3 * 0.65) * minf(1, minf(t, height - t) / 8)
-		draw_circle(at, radius, Color(0.78, 1, 1, 0.52), true, -1, true)
-		draw_circle(at - Vector2.ONE * radius * 0.3, radius * 0.42, Color.WHITE, true, -1, true)
+		_glass.draw_circle(at, radius, Color(0.78, 1, 1, 0.52), true, -1, true)
+		_glass.draw_circle(at - Vector2.ONE * radius * 0.3, radius * 0.42, Color.WHITE, true, -1, true)
 
 func _draw_slot(i: int) -> void:
 	var y := -33.0 - floori(i / 2.0) * PITCH
@@ -97,7 +139,11 @@ func _draw_counter() -> void:
 		if _count:
 			draw_circle(center, 3.6, lamp, true, -1, true)
 			draw_circle(center - Vector2.ONE, 1.3, Color.WHITE, true, -1, true)
-		if full:
-			draw_circle(center, 9, Color(lamp, 0.26 + 0.17 * sin(_time * 5)), true, -1, true)
-	draw_string(ThemeDB.fallback_font, Vector2(31, 22), "%d/%d" % [_count, _contents.size()],
+
+func _draw_value() -> void:
+	if _count == _contents.size():
+		var glow := Color(Color("#ffad16"), 0.26 + 0.17 * sin(_time * 5))
+		for x in [29, 59]:
+			_counter.draw_circle(Vector2(x, 17), 9, glow, true, -1, true)
+	_counter.draw_string(ThemeDB.fallback_font, Vector2(31, 22), "%d/%d" % [_count, _contents.size()],
 		HORIZONTAL_ALIGNMENT_CENTER, 26, 13, Color("#ffedb0"))

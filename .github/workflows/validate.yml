@@ -1,0 +1,60 @@
+name: Orchard validation
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Check source assets and import paths
+        run: python tools/assets.py
+
+      - name: Prepare Godot 4.7.1 and GUT
+        run: |
+          editor=Godot_v4.7.1-stable_linux.x86_64
+          url="https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable"
+          curl --fail --location --retry 3 "$url/$editor.zip" -o "$RUNNER_TEMP/godot.zip"
+          echo "c7ff14fd28472c8d4f193043de30278dcf7e5241a1dcf7566b02e27addaa33ba  $RUNNER_TEMP/godot.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/$editor"
+          echo "GODOT_BIN=$RUNNER_TEMP/$editor" >> "$GITHUB_ENV"
+          python tools/setup_dev.py gut
+
+      - name: Import and run all gameplay and unit tests
+        run: python tools/check.py --import --all --gut
+
+      - name: Check generated sidecars
+        run: |
+          changes=$(git status --porcelain --untracked-files=all -- '*.uid' '*.import')
+          if [[ -n "$changes" ]]; then
+            echo "$changes"
+            exit 1
+          fi
+
+      - name: Review GDScript style (advisory)
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python tools/setup_dev.py lint
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+            python tools/lint.py --base "$BASE"
+          else
+            python tools/lint.py --all
+          fi

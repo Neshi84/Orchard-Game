@@ -1,0 +1,5 @@
+# Keep related state and accessors together in existing Godot rigs.
+disable:
+  - class-definitions-order
+max-line-length: 120
+excluded_directories: [.git, .godot, .venv, addons]

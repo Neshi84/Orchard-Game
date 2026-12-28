@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/RobotPlayground.gd" id="1_scene"]
+[ext_resource type="PackedScene" path="res://scenes/robots/v2/RobotV2Visual.tscn" id="2_rig"]
+[ext_resource type="Texture2D" path="res://assets/winding_river.png" id="3_valley"]
+[ext_resource type="Texture2D" path="res://assets/tree.png" id="4_tree"]
+[ext_resource type="Shader" path="res://assets/orchard_path.gdshader" id="5_path"]
+[ext_resource type="Texture2D" path="res://assets/orchard_path.png" id="6_atlas"]
+[ext_resource type="Theme" path="res://assets/robot_picker_theme.tres" id="7_theme"]
+
+[sub_resource type="ShaderMaterial" id="Path"]
+shader = ExtResource("5_path")
+shader_parameter/atlas = ExtResource("6_atlas")
+
+[sub_resource type="Gradient" id="Brass"]
+offsets = PackedFloat32Array(0, 0.45, 0.66, 0.7, 0.92, 1)
+colors = PackedColorArray(1, 1, 0.73, 1, 1, 0.79, 0.33, 1, 0.89, 0.52, 0.14, 1, 0.49, 0.26, 0.11, 1, 0.33, 0.17, 0.09, 1, 0.33, 0.17, 0.09, 0)
+
+[sub_resource type="GradientTexture2D" id="Knob"]
+gradient = SubResource("Brass")
+width = 23
+height = 23
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StyleBoxFlat" id="Track"]
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.76, 0.6, 0.37, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="Fill"]
+bg_color = Color(0.14, 0.41, 0.38, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="Theme" id="Scrubber"]
+HSlider/icons/grabber = SubResource("Knob")
+HSlider/icons/grabber_highlight = SubResource("Knob")
+HSlider/styles/grabber_area = SubResource("Fill")
+HSlider/styles/grabber_area_highlight = SubResource("Fill")
+HSlider/styles/slider = SubResource("Track")
+
+[sub_resource type="StyleBoxFlat" id="Paper"]
+content_margin_left = 38.0
+content_margin_top = 34.0
+content_margin_right = 38.0
+content_margin_bottom = 34.0
+bg_color = Color(1, 0.93, 0.76, 1)
+border_width_left = 7
+border_width_top = 7
+border_width_right = 7
+border_width_bottom = 7
+border_color = Color(0.39, 0.22, 0.12, 1)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_left = 28
+corner_radius_bottom_right = 28
+shadow_color = Color(0.14, 0.06, 0.02, 0.34)
+shadow_size = 12
+shadow_offset = Vector2(0, 8)
+
+[node name="RobotPlayground" type="Node2D"]
+script = ExtResource("1_scene")
+slider_theme = SubResource("Scrubber")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.08, 0.24, 0.27, 1)
+mouse_filter = 2
+
+[node name="Orchard" type="Node2D" parent="."]
+
+[node name="Valley" type="Sprite2D" parent="Orchard"]
+position = Vector2(960, 500)
+scale = Vector2(2.651934, 1.5103)
+texture = ExtResource("3_valley")
+
+[node name="Tree" type="Sprite2D" parent="Orchard"]
+position = Vector2(20, 452)
+scale = Vector2(1.27, 1.27)
+texture = ExtResource("4_tree")
+
+[node name="Path" type="ColorRect" parent="Orchard"]
+material = SubResource("Path")
+offset_left = -1920.0
+offset_top = 840.0
+offset_right = 3840.0
+offset_bottom = 1080.0
+mouse_filter = 2
+
+[node name="RobotV2Visual" parent="." instance=ExtResource("2_rig")]
+position = Vector2(650, 942)
+
+[node name="Controls" type="PanelContainer" parent="."]
+theme = ExtResource("7_theme")
+offset_left = 1340.0
+offset_top = 44.0
+offset_right = 1876.0
+offset_bottom = 1036.0
+theme_override_styles/panel = SubResource("Paper")
+
+[node name="Rows" type="VBoxContainer" parent="Controls"]
+layout_mode = 2
+theme_override_constants/separation = 10

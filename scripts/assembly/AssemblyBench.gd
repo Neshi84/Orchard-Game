@@ -8,6 +8,7 @@ const Progress = preload("res://scripts/assembly/WorkshopProgress.gd")
 const Art = preload("res://scripts/assembly/PartArt.gd")
 const Slot = preload("res://scripts/assembly/PartSlot.gd")
 const Blueprint = preload("res://scripts/assembly/Blueprint.gd")
+const Customizer = preload("res://scripts/assembly/RobotCustomizer.gd")
 
 # Both pages share the same content area. Allow extra space for the curved
 # copper corners without scaling the controls or the robot portraits.
@@ -40,13 +41,15 @@ var _claim_on_choice := false
 var _drawer: Button
 var _reward_open: Button
 var _reward_note: Label
-var customizer := preload("res://scripts/assembly/RobotCustomizer.gd").new()
+var customizer: Customizer
+var _crew: Customizer.Crew
 var _custom_panel: Panel
 var _custom_tab: Button
 
 func setup(progress: Progress, controls: VBoxContainer, crew) -> void:
 	name = "AssemblyBench"
 	state = progress
+	_crew = crew
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = preload("res://assets/robot_picker_theme.tres")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -61,10 +64,6 @@ func setup(progress: Progress, controls: VBoxContainer, crew) -> void:
 	launcher.focus_mode = Control.FOCUS_NONE
 	_rim.shader = preload("res://assets/workshop_frame.gdshader")
 	_make_bench()
-	_custom_panel = _panel(PAGE_SIZE, PAGE_MARGIN)
-	_custom_panel.add_child(customizer)
-	customizer.setup(self, crew)
-	_close_button(_custom_panel, HEADER_INSET)
 	_make_reward()
 	state.inventory.changed.connect(_refresh)
 	_refresh()
@@ -267,16 +266,23 @@ func customize(robot: Node2D = null) -> void:
 	if _busy:
 		return
 	get_tree().paused = true
+	if not _custom_panel:
+		_custom_panel = _panel(PAGE_SIZE, PAGE_MARGIN)
+		customizer = Customizer.new()
+		_custom_panel.add_child(customizer)
+		customizer.setup(self, _crew)
+		_close_button(_custom_panel, HEADER_INSET)
 	if _restoration:
 		_restoration.hide()
 	_workshop.hide()
 	_reward.hide()
 	_custom_panel.show()
 	show()
-	customizer.select_robot(robot if robot else customizer.crew.game._helpers[0])
+	customizer.select_robot(robot if robot else _crew.game._helpers[0])
 
 func show_assembly() -> void:
-	_custom_panel.hide()
+	if _custom_panel:
+		_custom_panel.hide()
 	if state.can_restore_frame():
 		if not _restoration:
 			_make_restoration()
@@ -364,8 +370,9 @@ func dismiss() -> void:
 	if _busy:
 		return
 	hide()
-	_custom_panel.hide()
-	customizer.nickname.release_focus()
+	if _custom_panel:
+		_custom_panel.hide()
+		customizer.nickname.release_focus()
 	_claim_on_choice = false
 	if _restoration:
 		_restoration.hide()

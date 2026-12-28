@@ -3,6 +3,8 @@ extends Control
 const Progress = preload("res://scripts/assembly/WorkshopProgress.gd")
 const Choice = preload("res://scripts/MenuButton.gd")
 const Fade = preload("res://scenes/SceneTransition.tscn")
+const Transition = preload("res://scripts/SceneTransition.gd")
+const GAME := "res://scenes/Game.tscn"
 var save_path := Progress.SAVE_PATH
 var resume := Choice.new("Continue")
 var fresh := Choice.new("New Game")
@@ -95,12 +97,24 @@ func _start(new_game: bool) -> void:
 		fresh.grab_focus()
 		return
 	_leaving = true
+	# Only load the orchard once the player commits to entering it.
+	var loading := Transition.request_textures([
+		"squirrel_run.png", "fox_rig.png", "fox_den.png", "hedgehog.png", "hedgehog_stump.png",
+		"pip.png", "bench_conveyor.png", "pig.png"
+	])
 	var shade := ColorRect.new()
 	shade.color = Color("#0d1928")
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	await create_tween().tween_property(shade, "modulate:a", 1.0, 0.32).from(0.0).finished
-	var game = load("res://scenes/Game.tscn").instantiate()
+	var scene := Transition.load_scene(GAME, loading)
+	if not scene:
+		shade.queue_free()
+		_leaving = false
+		if confirm.visible:
+			_back()
+		return
+	var game = scene.instantiate()
 	game.workshop.path = save_path
 	game.fresh_start = new_game
 	game.add_child(Fade.instantiate())

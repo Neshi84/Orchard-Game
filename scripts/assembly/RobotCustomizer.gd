@@ -10,6 +10,8 @@ const Attachments = preload("res://scripts/assembly/AttachmentCatalog.gd")
 const PartArt = preload("res://scripts/assembly/PartArt.gd")
 const Head = preload("res://scripts/robots/RivetHead.gd")
 const PORTRAIT_SCALE := 1.63
+const CUSTOM_WIDTH := 412.0
+var skin_buttons := {}
 var head_buttons := {}
 var _head_name: Label
 
@@ -17,6 +19,7 @@ var crew: Crew
 var selected: Node2D
 var preview := Blueprint.new()
 var nickname := LineEdit.new()
+var _rename_timer := Timer.new()
 var actions := {}
 var swatches := {}
 var _rows := {}
@@ -25,6 +28,7 @@ var _title: Label
 var _wallet: Label
 var _hint: Label
 var _paint_name: Label
+var _skin_note: Label
 
 func setup(bench, assignments: Crew) -> void:
 	crew = assignments
@@ -42,13 +46,14 @@ func setup(bench, assignments: Crew) -> void:
 	_title = bench._label(self, "", Vector2(162, 149), 492, 24)
 	bench._button(self, "›", _cycle.bind(1), Vector2(661, 144), Vector2(65, 46))
 	preview.position = Vector2(90, 214)
-	preview.preview_width = 412
+	preview.preview_width = CUSTOM_WIDTH
 	add_child(preview)
 	preview.size.y = 360
 	_make_heads(bench)
-	bench._label(self, "Name", Vector2(90, 595), 100, 23)
-	nickname.position = Vector2(199, 588)
-	nickname.size = Vector2(527, 49)
+	_make_skins(bench)
+	bench._label(self, "Name", Vector2(90, 722), 100, 23)
+	nickname.position = Vector2(199, 714)
+	nickname.size = Vector2(326, 49)
 	nickname.max_length = Gear.NAME_LIMIT
 	nickname.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nickname.add_theme_stylebox_override("normal", _box("#fff1ca", "#9d6030", 2))
@@ -57,7 +62,16 @@ func setup(bench, assignments: Crew) -> void:
 	nickname.add_theme_color_override("caret_color", Color("#532711"))
 	nickname.text_changed.connect(_renamed)
 	nickname.text_submitted.connect(func(_value): nickname.release_focus())
+	nickname.focus_exited.connect(_flush_rename)
 	add_child(nickname)
+	# The bench processes while paused. A successful inventory or pause
+	# save already contains the current name, even during a typing burst.
+	_rename_timer.one_shot = true
+	_rename_timer.wait_time = 0.3
+	_rename_timer.timeout.connect(crew.game.request_save)
+	add_child(_rename_timer)
+	crew.game.workshop.saved.connect(_rename_timer.stop)
+	hidden.connect(_flush_rename)
 	var y := 142
 	for part in Gear.ITEMS:
 		_make_row(bench, part, y)
@@ -70,10 +84,41 @@ func setup(bench, assignments: Crew) -> void:
 		swatches[paint] = button
 		x += 66
 	bench._button(self, "Done", bench.dismiss, Vector2(542, 711), Vector2(182, 55))
-	_hint = bench._label(self, "", Vector2(90, 706), 432, 19)
-	_hint.size.y = 60
+	_hint = bench._label(self, "", Vector2(86, 769), 1188, 18)
+	_hint.size.y = 46
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bench._label(self, "Choose one right arm and one engine. Swapped parts go back in the drawer.", Vector2(86, 781), 1188, 18)
+
+func _make_skins(bench) -> void:
+	bench._label(self, "Skin", Vector2(90, 598), 86, 23)
+	var group := ButtonGroup.new()
+	var x := 181
+	for key in Gear.SKINS:
+		var button: Button = bench._button(self, Gear.SKINS[key], _choose_skin.bind(key), Vector2(x, 589), Vector2(130, 50))
+		button.toggle_mode = true
+		button.button_group = group
+		button.add_theme_font_size_override("font_size", 18)
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			var active: bool = state.ends_with("pressed")
+			var fill := "#224c5c" if active else "#663818"
+			var box := _box(fill, "#ffe393" if active else "#b87539", 3 if active else 2)
+			if state.begins_with("hover"):
+				box.bg_color = box.bg_color.lightened(0.13)
+			box.content_margin_left = 45
+			button.add_theme_stylebox_override(state, box)
+		var icon := Head.new()
+		icon.skin_id = key
+		icon.scale = Vector2.ONE * 0.45
+		icon.position = Vector2(25, 25)
+		button.add_child(icon)
+		skin_buttons[key] = button
+		x += 138
+	var note := "Switch to Original to change the paint, head, tracks or engine."
+	_skin_note = bench._label(self, note, Vector2(90, 660), 636, 18)
+
+func _choose_skin(key: String) -> void:
+	if crew.gear.set_skin(selected, key):
+		crew.game.request_save()
+		_refresh()
 
 func _make_heads(bench) -> void:
 	_head_name = bench._label(preview, "", Vector2(416, 15), 204, 18)
@@ -98,9 +143,9 @@ func _make_heads(bench) -> void:
 		i += 1
 
 func _choose_head(style: String) -> void:
-	crew.gear.set_head(selected, style)
-	crew.game.request_save()
-	_refresh()
+	if crew.gear.set_head(selected, style):
+		crew.game.request_save()
+		_refresh()
 
 func _box(fill: Color, border: Color, thickness: int) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -154,13 +199,14 @@ func _make_row(bench, part: String, y: float) -> void:
 	actions[part] = action
 
 func select_robot(robot: Node2D) -> void:
+	_flush_rename()
 	nickname.release_focus()
 	selected = robot
 	var data := crew.gear.profile(robot)
 	nickname.placeholder_text = robot.get_meta("crew_id")
 	nickname.text = data.nickname
 	preview.show_robot(robot.get_meta("model"))
-	preview.portrait.position = Vector2(preview.preview_width * 0.5, 324)
+	preview.portrait.position.y = 324
 	preview.portrait.scale = Vector2.ONE * PORTRAIT_SCALE
 	_refresh()
 
@@ -169,27 +215,46 @@ func _cycle(step: int) -> void:
 	select_robot(robots[posmod(robots.find(selected) + step, robots.size())])
 
 func _renamed(value: String) -> void:
-	crew.gear.profile(selected).nickname = value.strip_edges()
-	crew.game.request_save()
+	var profile := crew.gear.profile(selected)
+	var trimmed := value.strip_edges()
+	if profile.nickname != trimmed:
+		profile.nickname = trimmed
+		_rename_timer.start()
+
+func _flush_rename() -> void:
+	if not _rename_timer.is_stopped():
+		_rename_timer.stop()
+		crew.game.request_save()
 
 func _paint(paint: String) -> void:
-	crew.gear.profile(selected).paint = paint
-	crew.gear.apply_to(selected)
-	crew.game.request_save()
-	_refresh()
+	if crew.gear.set_paint(selected, paint):
+		crew.game.request_save()
+		_refresh()
 
 func _toggle(part: String) -> void:
 	if crew.gear.toggle(crew.game, selected, part):
 		_refresh()
 		var pop := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		pop.tween_property(preview.portrait, "scale", Vector2.ONE * PORTRAIT_SCALE, 0.25).from(Vector2.ONE * (PORTRAIT_SCALE - 0.12))
+		var start := Vector2.ONE * (PORTRAIT_SCALE - 0.12)
+		pop.tween_property(preview.portrait, "scale", Vector2.ONE * PORTRAIT_SCALE, 0.25).from(start)
 
 func _refresh() -> void:
 	var data := crew.gear.profile(selected)
+	var custom: bool = data.skin == Gear.ORIGINAL
+	for key in skin_buttons:
+		skin_buttons[key].set_pressed_no_signal(key == data.skin)
+	preview.preview_width = CUSTOM_WIDTH if custom else 0.0
+	preview.portrait.position.x = (CUSTOM_WIDTH if custom else preview.size.x) * 0.5
+	preview.queue_redraw()
+	_skin_note.visible = not custom
+	_head_name.visible = custom
+	_paint_name.visible = custom
 	_title.text = "%s   •   %s" % [selected.get_meta("crew_id"), crew.gear.tool_name(selected)]
 	_title.add_theme_font_size_override("font_size", 20 if _title.text.length() > 31 else 24)
 	_head_name.text = "Head  •  " + Head.STYLES[data.head]
 	for style in head_buttons:
+		head_buttons[style].visible = custom
+		head_buttons[style].disabled = not custom
 		var active: bool = style == data.head
 		var tile := _box("#714326", "#ffd472", 3) if active else _box("#183e51", "#558295", 2)
 		head_buttons[style].add_theme_stylebox_override("normal", tile)
@@ -200,13 +265,19 @@ func _refresh() -> void:
 		var cost := crew.gear.price(selected, part)
 		var button: Button = actions[part]
 		var available: int = crew.gear.spares.get(part, 0)
-		button.disabled = cost > crew.game.gold
-		button.modulate.a = 0.83 if button.disabled else 1.0
+		var allowed := Gear.can_fit(data.skin, part)
+		button.disabled = not allowed or cost > crew.game.gold
+		button.modulate.a = 0.83 if allowed and button.disabled else 1.0
+		button.add_theme_color_override("font_disabled_color", Color("#dcc099") if allowed else Color("#fff1ca"))
 		var slot: String = Gear.ITEMS[part].get("slot", "")
 		var status := slot.capitalize() + " arm" if slot else "Ready to build"
 		var old := Gear.displaced(data.parts, part)
 		button.tooltip_text = "Returns %s to the drawer." % Gear.ITEMS[old].title if old else Gear.ITEMS[part].effect
-		if equipped:
+		if not allowed:
+			button.text = "Original only"
+			button.tooltip_text = _skin_note.text
+			status = "Saved for Original" if equipped else "Unavailable"
+		elif equipped:
 			button.text = "Remove"
 			status = status + "  •  Fitted" if slot else "Fitted"
 		elif available:
@@ -219,10 +290,14 @@ func _refresh() -> void:
 			if button.disabled:
 				status = "Need %d more gold" % (cost - crew.game.gold)
 		_counts[part].text = status
-		_rows[part].add_theme_stylebox_override("panel", _box("#e6dea2", "#66712c", 2) if equipped else _box("#ffe5ad94", "#b4733699", 2))
+		_rows[part].modulate.a = 1.0 if allowed else 0.78
+		var row_style := _box("#e6dea2", "#66712c", 2) if equipped and allowed else _box("#ffe5ad94", "#b4733699", 2)
+		_rows[part].add_theme_stylebox_override("panel", row_style)
 	_paint_name.text = "Paint  •  " + data.paint
 	for key in swatches:
 		var button: Button = swatches[key]
+		button.visible = custom
+		button.disabled = not custom
 		var active: bool = key == data.paint
 		var color: Color = Gear.PAINTS[key]
 		if key == "Original":
@@ -239,7 +314,7 @@ func _preview_change(part: String) -> void:
 		return
 	var data := crew.gear.profile(selected)
 	var parts: Array = data.parts.duplicate()
-	if part:
+	if part and Gear.can_fit(data.skin, part):
 		var old := Gear.displaced(parts, part)
 		if part in parts:
 			parts.erase(part)
@@ -250,16 +325,18 @@ func _preview_change(part: String) -> void:
 			_hint.text = "Previewing " + Gear.ITEMS[part].title
 			if old:
 				_hint.text += "\nReplaces " + Gear.ITEMS[old].title
+	elif data.skin != Gear.ORIGINAL:
+		_hint.text = "Choose one right arm and an optional bucket. Swapped attachments go back in the drawer."
 	elif "experimental" in parts and "vacuum" in parts:
 		_hint.text = "Vacuum burst\nUp to %d fruit per burst" % preview.portrait.artwork.boost.MAX_FRUIT
 	elif "shaker" in parts:
 		_hint.text = "Ripe fruit falls into the bucket." if "bucket" in parts else "Ripe fruit falls to the ground."
 	elif not Attachments.fitted(parts, Attachments.RIGHT):
-		_hint.text = "Gathers fallen fruit one at a time.\nHover over an upgrade to preview it."
+		_hint.text = "Gathers fallen fruit one at a time. Hover over an upgrade to preview it."
 	else:
-		_hint.text = "Hover over an upgrade to preview it."
+		_hint.text = "Choose one right arm and one engine. Swapped parts go back in the drawer."
 	preview.portrait.artwork.boost.preview = true
-	preview.portrait.configure(parts, Gear.PAINTS[data.paint], data.head)
+	preview.portrait.configure(parts, Gear.PAINTS[data.paint], data.head, data.skin)
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree() and preview.portrait:

@@ -19,6 +19,19 @@ func _run() -> void:
 	for robot in game._helpers:
 		robot.set_physics_process(false)
 
+	game._camera.pan_to(960)
+	await process_frame
+	var draws := [0]
+	game.pig.draw.connect(func(): draws[0] += 1)
+	var elapsed: float = game.pig._elapsed
+	for i in 4:
+		await process_frame
+	assert(draws[0] == 0 and game.pig._elapsed > elapsed)
+	game._camera.pan_to(game.pig.global_position.x)
+	for i in 3:
+		await process_frame
+	assert(draws[0] > 0)
+	game._camera.pan_to(960)
 	var success: bool = await _test_visit(game)
 	game.queue_free()
 	await process_frame

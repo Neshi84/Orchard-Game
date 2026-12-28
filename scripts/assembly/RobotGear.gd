@@ -3,6 +3,7 @@ extends RefCounted
 ## Built upgrades belong to a single helper or to the shared parts drawer.
 ## The permanent crew ID stays the same when a helper gets a nickname.
 const Head = preload("res://scripts/robots/RivetHead.gd")
+const RivetSkin = preload("res://scripts/robots/RivetSkin.gd")
 const Attachments = preload("res://scripts/assembly/AttachmentCatalog.gd")
 const Inventory = preload("res://scripts/assembly/PartsInventory.gd")
 static var ITEMS := Attachments.ITEMS.merged({
@@ -11,6 +12,8 @@ static var ITEMS := Attachments.ITEMS.merged({
 	"experimental": {"title": "Experimental engine", "price": 20, "effect": "Random bursts of triple speed."}
 })
 const ENGINES := ["twin", "experimental"]
+const ORIGINAL := RivetSkin.ORIGINAL
+const SKINS := RivetSkin.NAMES
 const PAINTS := {
 	"Original": Color.TRANSPARENT, "Cherry": Color("#da3434"), "Lagoon": Color("#19afb1"),
 	"Cobalt": Color("#4673d7"), "Leaf": Color("#75ab32"), "Plum": Color("#a765c5"),
@@ -27,7 +30,9 @@ var spares: Dictionary:
 
 func register(robot: Node2D, model: String) -> void:
 	robot.set_meta("model", model)
-	profiles[robot.get_meta("crew_id")] = {"nickname": "", "paint": "Original", "head": Head.DEFAULT, "parts": []}
+	profiles[robot.get_meta("crew_id")] = {
+		"nickname": "", "skin": ORIGINAL, "paint": "Original", "head": Head.DEFAULT, "parts": []
+	}
 
 func profile(robot: Node2D) -> Dictionary:
 	return profiles[robot.get_meta("crew_id")]
@@ -59,8 +64,11 @@ static func displaced(parts: Array, part: String) -> String:
 				return engine
 	return ""
 
+static func can_fit(skin: String, part: String) -> bool:
+	return ITEMS.has(part) if skin == ORIGINAL else Attachments.ITEMS.has(part)
+
 func toggle(game, robot: Node2D, part: String) -> bool:
-	if not ITEMS.has(part):
+	if not can_fit(profile(robot).skin, part):
 		return false
 	var parts: Array = profile(robot).parts
 	if part in parts:
@@ -82,14 +90,31 @@ func toggle(game, robot: Node2D, part: String) -> bool:
 	inventory.changed.emit()
 	return true
 
-func set_head(robot: Node2D, style: String) -> void:
-	if Head.STYLES.has(style):
-		profile(robot).head = style
-		apply_to(robot)
+func set_skin(robot: Node2D, skin: String) -> bool:
+	var data := profile(robot)
+	if not SKINS.has(skin) or data.skin == skin:
+		return false
+	data.skin = skin
+	apply_to(robot)
+	return true
+
+func set_head(robot: Node2D, style: String) -> bool:
+	if profile(robot).skin != ORIGINAL or not Head.STYLES.has(style):
+		return false
+	profile(robot).head = style
+	apply_to(robot)
+	return true
+
+func set_paint(robot: Node2D, paint: String) -> bool:
+	if profile(robot).skin != ORIGINAL or not PAINTS.has(paint):
+		return false
+	profile(robot).paint = paint
+	apply_to(robot)
+	return true
 
 func apply_to(robot: Node2D) -> void:
 	var data := profile(robot)
-	robot.configure(data.parts, PAINTS[data.paint], data.head)
+	robot.configure(data.parts, PAINTS[data.paint], data.head, data.skin)
 
 func snapshot() -> Dictionary:
 	return {"profiles": profiles.duplicate(true)}
@@ -99,6 +124,7 @@ func restore(robots: Array, data: Dictionary) -> void:
 		var saved: Dictionary = data.get("profiles", {}).get(robot.get_meta("crew_id"), {})
 		var entry := profile(robot)
 		entry.nickname = str(saved.get("nickname", "")).strip_edges().left(NAME_LIMIT)
+		entry.skin = saved.skin if SKINS.has(saved.get("skin")) else ORIGINAL
 		entry.paint = saved.paint if PAINTS.has(saved.get("paint")) else "Original"
 		entry.head = saved.head if Head.STYLES.has(saved.get("head")) else Head.DEFAULT
 		entry.parts = []
