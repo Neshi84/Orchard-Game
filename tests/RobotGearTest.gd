@@ -233,7 +233,7 @@ func _test_team() -> bool:
 		assert(not point.has_meta("occupied"))
 	# Refuse the next fruit after one accepted pickup and respect another helper's claim.
 	var remaining := [1]
-	tree.accept_fruit = func(_kind, _art):
+	k.accept_pickup = func(_kind, _art):
 		if remaining[0] == 0:
 			return false
 		remaining[0] -= 1
@@ -261,26 +261,36 @@ func _test_bucket_overflow() -> bool:
 	for fruit in tree.active_fruits.duplicate():
 		fruit.eat()
 	# Face left and leave one fruit reserved for another picker.
-	robot.position.x = tree.position.x + 124
+	robot.position.x = tree.position.x + 190
+	var gear = game.crew.gear
+	var task = robot.task
+	assert(gear.set_drive_style(robot, "wheels"))
 	var attempts := [0]
-	tree.accept_fruit = func(_kind, _art):
+	robot.accept_pickup = func(_kind, _art):
 		attempts[0] += 1
 		return attempts[0] == 1
 	for point in tree.spawn_points.slice(0, 3):
 		point.set_meta("occupied", true)
 		tree._spawn_fruit_at(point.global_position, point, {"state": Fruit.State.RIPE, "left": 12.0})
 	other._target = tree.active_fruits.back()
+	var reached := false
 	var switched := false
 	for i in 175:
 		await process_frame
+		if not reached and robot._busy:
+			assert(robot.artwork._wheel_angle > 0.0 and robot.artwork.transform.x.x < 0)
+			assert(gear.set_drive_style(robot, "tracks"))
+			assert(robot.task == task and robot.reserves(robot._target) and robot.artwork.tracks.visible)
+			reached = true
 		if not switched and robot.artwork.get_node("HeldFruit").get_child_count() == 2:
 			assert(robot.artwork.transform.x.x < 0)
-			assert(game.crew.gear.toggle(game, robot, "vacuum"))
+			assert(gear.set_drive_style(robot, "wheels") and robot.task == task and robot.artwork.wheels)
+			assert(gear.toggle(game, robot, "vacuum"))
 			assert(robot.artwork.shaker and not robot.artwork.vacuum.visible)
 			# Let this action finish without starting another sweep.
 			robot.set_physics_process(false)
 			switched = true
-	assert(switched and attempts[0] == 2 and tree.active_fruits.size() == 2)
+	assert(reached and switched and attempts[0] == 2 and tree.active_fruits.size() == 2)
 	assert(robot.artwork.vacuum.visible and not robot.artwork.shaker)
 	assert(tree.get_fallen_fruits().size() == 1 and other._target.state == Fruit.State.RIPE)
 	return not robot._busy and robot.artwork._extension == 0.0

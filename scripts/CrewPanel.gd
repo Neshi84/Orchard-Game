@@ -11,7 +11,6 @@ var _face := Control.new()
 var _head := preload("res://scripts/robots/RivetHead.gd").new()
 var _modes: Array[Button] = []
 var _areas: Array[Button] = []
-var _follow := CheckButton.new()
 var _column := VBoxContainer.new()
 
 func setup(assignments: Crew, controls: VBoxContainer) -> void:
@@ -41,10 +40,6 @@ func setup(assignments: Crew, controls: VBoxContainer) -> void:
 	panel.add_child(_column)
 	_column.add_theme_constant_override("separation", 14)
 	_title("Orchard crew", 36)
-	_follow.text = "Follow order with all unpinned helpers"
-	_follow.size_flags_horizontal = SIZE_SHRINK_CENTER
-	_follow.toggled.connect(_all)
-	_column.add_child(_follow)
 	var row := _row()
 	_button(row, "‹   Prev", _cycle.bind(-1), 122)
 	row.add_child(_face)
@@ -63,15 +58,16 @@ func setup(assignments: Crew, controls: VBoxContainer) -> void:
 	_title("Assignment", 24)
 	var options := _row()
 	for i in Crew.MODES.size():
-		var button := _button(options, Crew.MODES[i], _change.bind(i, false), 162 if i < Crew.APPLE else 142)
-		if i >= Crew.APPLE:
-			button.icon = Crew.ICONS[Crew.FRUITS[i - Crew.APPLE]]
+		var mode := i + Crew.FREE
+		var button := _button(options, Crew.MODES[i], _change.bind(mode, false), 188)
+		if mode >= Crew.APPLE:
+			button.icon = Crew.ICONS[Crew.FRUITS[mode - Crew.APPLE]]
 		_modes.append(button)
 	_title("Work area", 24)
 	var zones := _row()
 	for i in Crew.AREAS.size():
 		_areas.append(_button(zones, Crew.AREAS[i], _change.bind(i, true), 188))
-	_title("Picking a fruit pins this helper. The team switch keeps pins and work areas.", 18)
+	_title("Choose a fruit to pin this helper. Set order priority at the hopper.", 18)
 	var actions := _row()
 	_button(actions, "Find robot", _locate, 184)
 	_button(actions, "Customize", _customize, 184)
@@ -124,11 +120,6 @@ func _change(index: int, zone: bool) -> void:
 	crew.assign(selected, job.mode if zone else index, index if zone else job.area)
 	_refresh()
 
-func _all(enabled: bool) -> void:
-	crew.set_follow(enabled)
-	crew.game.order_scroll.follow.set_pressed_no_signal(enabled)
-	_refresh()
-
 func _process(delta: float) -> void:
 	if visible:
 		_head.animate(delta, Vector2.RIGHT, 1.0, false, false)
@@ -143,8 +134,7 @@ func _refresh() -> void:
 	_head.phase = selected.artwork.head.phase
 	_head.queue_redraw()
 	_status.text = "%s\n%s" % [crew.gear.tool_name(selected), selected.get_node("TaskBadge/Status").text]
-	_follow.set_pressed_no_signal(crew.following)
-	_highlight(_modes, job.mode)
+	_highlight(_modes, job.mode - Crew.FREE)
 	_highlight(_areas, job.area)
 
 func _highlight(buttons: Array[Button], index: int) -> void:

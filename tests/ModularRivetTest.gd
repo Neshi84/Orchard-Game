@@ -88,6 +88,7 @@ func _stock_arms() -> bool:
 	game.bench.dismiss()
 	assert(art.shaker and art.arms.left.visible and not art.has_bucket)
 	assert(store.spares.bucket == 1 and gear.toggle(game, game._helpers[1], "bucket"))
+	assert(game.hopper.stock.apple + game.barrels[0].current_amount == 2)
 	# Without the catch bucket, shaking releases the fruit to the ground.
 	var point = tree.spawn_points[0]
 	point.set_meta("occupied", true)
@@ -120,6 +121,7 @@ func _migrate_tools() -> bool:
 		var progress := Progress.new()
 		progress.path = path
 		progress.restore()
+		assert(progress.orchard.hopper == {"level": 1, "stock": {}, "cargo": {}})
 		var profiles: Dictionary = progress.orchard.gear.profiles
 		assert(profiles["Rivet 1"].parts == ["shaker"])
 		assert(profiles["Rivet 2"].parts == ["shaker", "tracks", "bucket"])
@@ -207,7 +209,7 @@ func _harvest() -> bool:
 	game.crew.assign(robot, Crew.APPLE, 2)
 	var tree = game.trees[0]
 	var accepted := [0]
-	tree.accept_fruit = func(_kind, _art):
+	robot.accept_pickup = func(_kind, _art):
 		accepted[0] += 1
 		return true
 	var point = tree.spawn_points[0]

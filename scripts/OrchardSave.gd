@@ -6,6 +6,8 @@ const Order = preload("res://scripts/OrchardOrder.gd")
 
 static func snapshot(game) -> Dictionary:
 	var loads = game.pip.deliveries()
+	var hopper: Dictionary = game.hopper.snapshot()
+	var trees: Array = game.trees.map(func(tree): return tree.snapshot(hopper.stock))
 	var orders := []
 	for offer in game.offers:
 		orders.append(offer.snapshot())
@@ -32,12 +34,13 @@ static func snapshot(game) -> Dictionary:
 		"order": game.current_order.snapshot() if game.current_order else {},
 		"offers": orders, "deliveries": game.deliveries, "stars": game.festival_stars,
 		"share": game._share_next, "rare": game.rare_saplings,
-		"trees": game.trees.map(func(tree): return tree.snapshot()),
+		"trees": trees,
 		"platforms": game.platforms.get_child_count(),
 		"barrels": game.barrels.map(func(barrel): return barrel.snapshot()),
+		"hopper": hopper,
 		"station": game.still.snapshot(), "pip": loads[0].duplicate() if loads else {},
 		"pip_next": loads[1].duplicate() if loads.size() > 1 else {},
-		"helpers": helpers, "jobs": game.crew.jobs.duplicate(true), "follow": game.crew.following,
+		"helpers": helpers, "jobs": game.crew.jobs.duplicate(true), "follow": game.hopper.following,
 		"gear": game.crew.gear.snapshot(),
 		"bags": game.get_node("UI/Fertilizer").inventory, "sty": game.pigsty.waiting,
 		"guaranteed": game.pigsty._guaranteed, "lanterns": den.lanterns,
@@ -78,14 +81,16 @@ static func restore(game, saved: Dictionary) -> void:
 	game._stock_display()
 	game.still.restore(saved.station)
 	game.pip.restore_delivery(saved.pip, saved.get("pip_next", {}))
-	game.crew.following = saved.follow
+	# Reuse the global preference from saves that applied it to unpinned helpers.
+	game.hopper.following = saved.follow
 	game.crew.gear.restore(game._helpers, saved.get("gear", {}))
 	for robot in game._helpers:
 		var id: String = robot.get_meta("crew_id")
 		if saved.jobs.has(id):
-			game.crew.jobs[id] = saved.jobs[id]
+			game.crew.restore_job(id, saved.jobs[id])
 		if saved.helpers.has(id):
 			robot.position.x = saved.helpers[id]
+	game.hopper.restore(saved.get("hopper", {}))
 	game.fox_den.lanterns = saved.lanterns
 	game.fox_den.stash.assign(saved.stash)
 	game.fox_den._prizes.assign(saved.prizes)

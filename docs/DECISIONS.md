@@ -5,6 +5,8 @@ Later explicit design changes take precedence over earlier proposals. See [Roadm
 | Area | Current decision and rationale | Superseded direction |
 | --- | --- | --- |
 | World | Keep a fixed zoom and three screen widths. A continuous panorama and blended path support horizontal travel. | Infinite expansion, shrinking the world, repeated single-screen scenery and the rejected waterfall/bridge composition. |
+| Harvest storage | Rivet reserves space before reaching for fruit and credits the hopper on pickup. The crew can keep working through short rack delays. | Grouping fruit into robot delivery trips or requiring barrel space before picking. |
+| Order priority | Apply order demand when the hopper selects fruit for transfer. Keep harvesting independent of customer demand and respect fruit pins and work areas. | Reassigning individual helpers each time an order changes. |
 | Robot identity | Rivet is the only constructible chassis. Stable crew IDs keep assignments and equipment independent of nickname and appearance. Legacy Kettles migrate into the same crew. | Separate Kettle and Rivet recipes, inventories and fixed jobs. Kettle's ground arm artwork remains useful. |
 | Starting loadout | Two ground claws provide collection immediately. Tree picking, shaking, vacuum and bucket are equipment choices. The right arm selects the task. The bucket adds catching. | Inherent tree picking and a permanent basket. A newly assembled robot can work with no upgrade fitted. |
 | Rewards | Fitted parts count as owned. Assembly consumes parts and opens the next reward cycle. Spares can move between robots. | Duplicate construction rewards before completing a set and Kettle-specific future drops. |

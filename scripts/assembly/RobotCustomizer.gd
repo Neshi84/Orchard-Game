@@ -9,9 +9,12 @@ const Crew = preload("res://scripts/OrchardCrew.gd")
 const Attachments = preload("res://scripts/assembly/AttachmentCatalog.gd")
 const PartArt = preload("res://scripts/assembly/PartArt.gd")
 const Head = preload("res://scripts/robots/RivetHead.gd")
+const Wheels = preload("res://scripts/robots/RivetWheels.gd")
 const PORTRAIT_SCALE := 1.63
 const CUSTOM_WIDTH := 412.0
 var skin_buttons := {}
+var drive_buttons := {}
+var _drive_icons := {}
 var head_buttons := {}
 var _head_name: Label
 
@@ -112,8 +115,7 @@ func _make_skins(bench) -> void:
 		button.add_child(icon)
 		skin_buttons[key] = button
 		x += 138
-	var note := "Switch to Original to change the paint, head, tracks or engine."
-	_skin_note = bench._label(self, note, Vector2(90, 660), 636, 18)
+	_skin_note = bench._label(self, "", Vector2(90, 660), 636, 18)
 
 func _choose_skin(key: String) -> void:
 	if crew.gear.set_skin(selected, key):
@@ -147,6 +149,37 @@ func _choose_head(style: String) -> void:
 		crew.game.request_save()
 		_refresh()
 
+func _make_drive_styles(bench, row: Panel, tracks: GearArt) -> void:
+	var wheel := Node2D.new()
+	wheel.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	wheel.draw.connect(Wheels.draw_tire.bind(wheel, Vector2(-7, 4), 0.0, true))
+	wheel.position = tracks.position
+	row.add_child(wheel)
+	_drive_icons = {"tracks": tracks, "wheels": wheel}
+	var group := ButtonGroup.new()
+	var x := 296
+	for key in Gear.DRIVE_STYLES:
+		var button: Button = bench._button(
+			row, Gear.DRIVE_STYLES[key], _choose_drive.bind(key), Vector2(x, 6), Vector2(99, 34)
+		)
+		button.toggle_mode = true
+		button.button_group = group
+		button.add_theme_font_size_override("font_size", 17)
+		button.add_theme_stylebox_override("pressed", _box("#224c5c", "#e39f3a", 2))
+		button.add_theme_stylebox_override("hover_pressed", _box("#356277", "#e39f3a", 2))
+		button.tooltip_text = "Both styles use the same upgrade. Change the look for free."
+		button.mouse_entered.connect(_preview_change.bind("", key))
+		button.mouse_exited.connect(_preview_change.bind(""))
+		drive_buttons[key] = button
+		x += 105
+
+func _choose_drive(style: String) -> void:
+	if crew.gear.set_drive_style(selected, style):
+		crew.game.request_save()
+		_refresh()
+	if drive_buttons[style].is_hovered() and "tracks" not in crew.gear.profile(selected).parts:
+		_preview_change("", style)
+
 func _box(fill: Color, border: Color, thickness: int) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
@@ -172,7 +205,9 @@ func _make_row(bench, part: String, y: float) -> void:
 		var icon := GearArt.new(part)
 		icon.position = Vector2(48, 42)
 		match part:
-			"tracks": icon.scale = Vector2.ONE * 0.73
+			"tracks":
+				icon.scale = Vector2.ONE * 0.73
+				_make_drive_styles(bench, row, icon)
 			"vacuum":
 				icon.position = Vector2(16, 28)
 				icon.scale = Vector2.ONE * 0.83
@@ -243,10 +278,18 @@ func _refresh() -> void:
 	var custom: bool = data.skin == Gear.ORIGINAL
 	for key in skin_buttons:
 		skin_buttons[key].set_pressed_no_signal(key == data.skin)
+	var drive_style: String = "wheels" if data.skin == "racer" else data.drive_style
+	for key in drive_buttons:
+		drive_buttons[key].disabled = not custom
+		drive_buttons[key].set_pressed_no_signal(key == drive_style)
+		_drive_icons[key].visible = key == drive_style
 	preview.preview_width = CUSTOM_WIDTH if custom else 0.0
 	preview.portrait.position.x = (CUSTOM_WIDTH if custom else preview.size.x) * 0.5
 	preview.queue_redraw()
 	_skin_note.visible = not custom
+	_skin_note.text = "Switch to Original to change the paint, head, drive or engine."
+	if data.skin == "racer":
+		_skin_note.text = "Racer has cosmetic wheels. Speed upgrades require Original."
 	_head_name.visible = custom
 	_paint_name.visible = custom
 	_title.text = "%s   •   %s" % [selected.get_meta("crew_id"), crew.gear.tool_name(selected)]
@@ -309,12 +352,16 @@ func _refresh() -> void:
 		button.text = "●" if active else ""
 	_preview_change("")
 
-func _preview_change(part: String) -> void:
+func _preview_change(part: String, drive_style := "") -> void:
 	if not selected or not preview.portrait:
 		return
 	var data := crew.gear.profile(selected)
 	var parts: Array = data.parts.duplicate()
-	if part and Gear.can_fit(data.skin, part):
+	if drive_style and Gear.can_fit(data.skin, "tracks"):
+		if "tracks" not in parts:
+			parts.append("tracks")
+		_hint.text = "Previewing %s. Both styles use the same travel upgrade." % Gear.DRIVE_STYLES[drive_style]
+	elif part and Gear.can_fit(data.skin, part):
 		var old := Gear.displaced(parts, part)
 		if part in parts:
 			parts.erase(part)
@@ -336,12 +383,11 @@ func _preview_change(part: String) -> void:
 	else:
 		_hint.text = "Choose one right arm and one engine. Swapped parts go back in the drawer."
 	preview.portrait.artwork.boost.preview = true
-	preview.portrait.configure(parts, Gear.PAINTS[data.paint], data.head, data.skin)
+	var style: String = drive_style if drive_style else data.drive_style
+	preview.portrait.configure(parts, Gear.PAINTS[data.paint], data.head, data.skin, style)
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree() and preview.portrait:
 		var art = preview.portrait.artwork
 		art.boost.tick(delta, true)
-		var tracks: GearArt = art.tracks
-		if tracks.visible:
-			tracks.roll(delta * 43.0 * art.boost.speed)
+		art.roll_drive(delta * 43.0 * art.boost.speed)

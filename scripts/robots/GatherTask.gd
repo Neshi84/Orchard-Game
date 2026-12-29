@@ -47,12 +47,11 @@ func burst(delta: float) -> bool:
 	_next_sweep = boost.elapsed + 0.115
 	var fruit: Node2D = robot.find_fruit.call(robot.global_position)
 	if fruit and robot.global_position.distance_to(fruit.global_position) <= boost.RADIUS:
-		fruit._get_collected()
-		if not fruit.is_on_ground():
+		if robot.take_fruit(fruit):
 			art.suck_in(fruit.sprite, _burst_count, true)
 			_burst_count += 1
-			if robot._target == fruit:
-				robot._target = null
+			robot.cancel_target()
+			robot._search_in = 0.0
 	return true
 
 func execute(target: Node2D) -> void:
@@ -75,5 +74,4 @@ func execute(target: Node2D) -> void:
 func _take(fruit) -> Sprite2D:
 	if robot.task != self or not is_instance_valid(fruit) or not valid(fruit):
 		return null
-	fruit._get_collected()
-	return null if fruit.is_on_ground() else fruit.sprite
+	return fruit.sprite if robot.take_fruit(fruit) else null

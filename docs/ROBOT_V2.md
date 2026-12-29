@@ -43,7 +43,7 @@ The last two commands start the regular game with its usual save and autosave be
 | --- | --- |
 | Classic head, ground claws or picking claw, optional bucket | V2 with the selected style and drive. Only Brass uses the current paint tint. |
 | Tracks with otherwise supported gear | V2 displays tracks until the fitted tracks are removed. The requested preview drive then returns. |
-| Vacuum, shaker, twin or experimental engine, or a different head | Original Rivet with the fitted gear. Removing unsupported items restores V2. |
+| Fitted Wheels, vacuum, shaker, twin or experimental engine, or a different head | Original Rivet with the fitted gear. Removing unsupported items restores V2. |
 
 Preview drives have no effect on speed or abilities. Only actual equipment changes gameplay. The live basket follows Rivet's off-hand catch point. The playground puts it in front to match the concept art. A tool change during a reach or carry follows the original pending mount rules.
 

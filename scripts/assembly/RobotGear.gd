@@ -7,13 +7,14 @@ const RivetSkin = preload("res://scripts/robots/RivetSkin.gd")
 const Attachments = preload("res://scripts/assembly/AttachmentCatalog.gd")
 const Inventory = preload("res://scripts/assembly/PartsInventory.gd")
 static var ITEMS := Attachments.ITEMS.merged({
-	"tracks": {"title": "Caterpillar tracks", "price": 10, "effect": "Travel 50% faster."},
+	"tracks": {"title": "Travel upgrade", "price": 10, "effect": "Travel 50% faster."},
 	"twin": {"title": "Twin-cylinder engine", "price": 20, "effect": "Run the arm and tools 30% faster."},
 	"experimental": {"title": "Experimental engine", "price": 20, "effect": "Random bursts of triple speed."}
 })
 const ENGINES := ["twin", "experimental"]
 const ORIGINAL := RivetSkin.ORIGINAL
 const SKINS := RivetSkin.NAMES
+const DRIVE_STYLES := {"tracks": "Tracks", "wheels": "Wheels"}
 const PAINTS := {
 	"Original": Color.TRANSPARENT, "Cherry": Color("#da3434"), "Lagoon": Color("#19afb1"),
 	"Cobalt": Color("#4673d7"), "Leaf": Color("#75ab32"), "Plum": Color("#a765c5"),
@@ -31,7 +32,7 @@ var spares: Dictionary:
 func register(robot: Node2D, model: String) -> void:
 	robot.set_meta("model", model)
 	profiles[robot.get_meta("crew_id")] = {
-		"nickname": "", "skin": ORIGINAL, "paint": "Original", "head": Head.DEFAULT, "parts": []
+		"nickname": "", "skin": ORIGINAL, "paint": "Original", "head": Head.DEFAULT, "drive_style": "tracks", "parts": []
 	}
 
 func profile(robot: Node2D) -> Dictionary:
@@ -105,6 +106,14 @@ func set_head(robot: Node2D, style: String) -> bool:
 	apply_to(robot)
 	return true
 
+func set_drive_style(robot: Node2D, style: String) -> bool:
+	var data := profile(robot)
+	if data.skin != ORIGINAL or not DRIVE_STYLES.has(style) or data.drive_style == style:
+		return false
+	data.drive_style = style
+	apply_to(robot)
+	return true
+
 func set_paint(robot: Node2D, paint: String) -> bool:
 	if profile(robot).skin != ORIGINAL or not PAINTS.has(paint):
 		return false
@@ -114,7 +123,7 @@ func set_paint(robot: Node2D, paint: String) -> bool:
 
 func apply_to(robot: Node2D) -> void:
 	var data := profile(robot)
-	robot.configure(data.parts, PAINTS[data.paint], data.head, data.skin)
+	robot.configure(data.parts, PAINTS[data.paint], data.head, data.skin, data.drive_style)
 
 func snapshot() -> Dictionary:
 	return {"profiles": profiles.duplicate(true)}
@@ -127,6 +136,7 @@ func restore(robots: Array, data: Dictionary) -> void:
 		entry.skin = saved.skin if SKINS.has(saved.get("skin")) else ORIGINAL
 		entry.paint = saved.paint if PAINTS.has(saved.get("paint")) else "Original"
 		entry.head = saved.head if Head.STYLES.has(saved.get("head")) else Head.DEFAULT
+		entry.drive_style = saved.drive_style if DRIVE_STYLES.has(saved.get("drive_style")) else "tracks"
 		entry.parts = []
 		for part in saved.get("parts", []):
 			if ITEMS.has(part) and part not in entry.parts and not displaced(entry.parts, part):

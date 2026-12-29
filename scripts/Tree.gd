@@ -134,9 +134,14 @@ func _spawn_fruit_at(world_position: Vector2, point: Node2D = null, saved := {})
 	fruit.collected.connect(_on_fruit_collected)
 	add_child(fruit)
 
-func snapshot() -> Dictionary:
+func snapshot(hopper_stock: Variant = null) -> Dictionary:
 	var fruits := []
 	for fruit in active_fruits:
+		# The pickup animation can still be using a detached fruit. Credit
+		# it once in the saved hopper instead of spawning it again on load.
+		if hopper_stock != null and fruit.state == fruit.State.PICKED:
+			hopper_stock[fruit.fruit_kind] += 1
+			continue
 		fruits.append(fruit.snapshot())
 	return {"x": position.x, "kind": get_meta("variety"), "young": sapling_kind,
 		"rare": sunburst, "growth": _growth.get_total_elapsed_time() if _growth else 0.0,

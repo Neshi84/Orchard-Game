@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/FruitHopper.gd" id="1_hopper"]
+[ext_resource type="Texture2D" path="res://assets/fruit_hopper.png" id="2_wood"]
+[ext_resource type="Script" path="res://scripts/FruitHopperArtwork.gd" id="3_art"]
+
+[node name="FruitHopper" type="Node2D"]
+z_index = 2
+script = ExtResource("1_hopper")
+
+[node name="Wood" type="Sprite2D" parent="."]
+texture_filter = 4
+texture = ExtResource("2_wood")
+position = Vector2(0, -67)
+scale = Vector2(0.102, 0.102)
+
+[node name="Artwork" type="Node2D" parent="."]
+texture_filter = 4
+script = ExtResource("3_art")
+
+[node name="Receipt" type="Timer" parent="."]
+wait_time = 0.28
+one_shot = true
+
+[node name="Transfer" type="Timer" parent="."]
+one_shot = true
+
+[node name="Inspect" type="TextureButton" parent="."]
+offset_left = -52.0
+offset_top = -133.0
+offset_right = 52.0
+offset_bottom = -20.0
+mouse_default_cursor_shape = 2
+tooltip_text = "Fruit hopper"

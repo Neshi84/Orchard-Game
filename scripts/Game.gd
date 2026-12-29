@@ -33,6 +33,7 @@ const ROW_HEIGHT := 180.0
 
 @onready var trees: Array = [$Tree, $PlumTree, $PearTree]
 @onready var barrels: Array = [$Barrel, $Barrel2, $Barrel3]
+@onready var hopper = $FruitHopper
 @onready var platforms: Node2D = $BarrelPlatforms
 @onready var buy_button: Button = $BuyBarrel
 @onready var buy_price: Label = $BuyBarrel/Price/Amount
@@ -66,6 +67,7 @@ var bench := Bench.new()
 var _helpers: Array[Node2D] = []
 var crew := preload("res://scripts/OrchardCrew.gd").new()
 var crew_panel := preload("res://scripts/CrewPanel.gd").new()
+var hopper_panel := preload("res://scripts/FruitHopperPanel.gd").new()
 var special_scroll := preload("res://scripts/OrderScroll.gd").new()
 var offers: Array[Order] = []
 var deliveries := 0
@@ -96,6 +98,12 @@ func _ready() -> void:
 		tree.set_meta("variety", kind)
 		tree.accept_fruit = _route_fruit
 	pip.station = still
+	hopper.can_route = _has_room_for
+	hopper.route = _route_fruit.bind(true)
+	hopper.order_priorities = _order_priorities
+	hopper.purchase = _purchase_upgrade
+	hopper.received.connect(request_save)
+	hopper.follow_changed.connect(request_save)
 	for barrel in barrels:
 		_connect_barrel(barrel)
 	buy_button.pressed.connect(_buy_barrel_upgrade)
@@ -115,7 +123,8 @@ func _ready() -> void:
 	still.set_available_coins(gold)
 	still.bottle_collected.connect(_on_bottle_collected)
 	order_scroll.action.pressed.connect(_ship_order)
-	order_scroll.follow.toggled.connect(crew.set_follow)
+	order_scroll.option.pressed.connect(hopper_panel.open)
+	special_scroll.workshop_request = true
 	special_scroll.name = "WorkshopRequest"
 	special_scroll.size = Vector2(300, 411)
 	special_scroll.position = Vector2(1201, 132)
@@ -123,7 +132,7 @@ func _ready() -> void:
 	$UI.add_child(special_scroll)
 	$UI.move_child(special_scroll, order_scroll.get_index())
 	special_scroll.action.pressed.connect(_ship_special)
-	special_scroll.follow.toggled.connect(_collect_special)
+	special_scroll.option.toggled.connect(_collect_special)
 	$UI/PauseMenu.save_game = workshop.save
 	order_picker.chosen.connect(_accept_order)
 	pig_visit_timer.timeout.connect(_on_pig_visit_timeout)
@@ -141,7 +150,6 @@ func _ready() -> void:
 		workshop.special.accepted = true
 	if preview_robot_v2:
 		robot_helper.add_child(load("res://scripts/robots/v2/RobotV2Adapter.gd").new())
-	order_scroll.follow.set_pressed_no_signal(crew.following)
 	_show_special()
 	if current_order:
 		order_scroll.display(current_order, bottle_counts)
@@ -182,6 +190,7 @@ func _process(delta: float) -> void:
 		request_save()
 
 func _draw() -> void:
+	_shadow(hopper.position, 53)
 	# Contact shadows beneath the fixed equipment and the three ground slots.
 	for column in BARRELS_PER_ROW:
 		var foot: Vector2 = barrels[column].position + Vector2(-66, 159)
@@ -205,7 +214,11 @@ func _register_helper(robot: Node2D, model: String) -> void:
 	robot.can_collect = _can_robot_collect.bind(robot)
 	robot.trees = trees
 	robot.covers_tree = crew.covers.bind(robot)
-	robot.has_room = _has_room_for
+	robot.crew_id = robot.get_meta("crew_id")
+	robot.hopper = hopper
+	hopper.space_opened.connect(robot.wake_for_space)
+	robot.has_room = hopper.has_space.bind(robot.crew_id)
+	robot.accept_pickup = hopper.accept_pickup.bind(robot.crew_id)
 	robot.world_bounds = Vector2(_camera.world_left, _camera.world_right)
 	robot.claimed = _claimed_by_other.bind(robot)
 
@@ -264,6 +277,8 @@ func _setup_world_navigation() -> void:
 		debug.add_animal("Hedgehog", preload("res://assets/hedgehog.png"), hedgehog_visit_timer, _on_hedgehog_visit_timeout.bind(true))
 	$UI.add_child(crew_panel)
 	crew_panel.setup(crew, controls)
+	$UI.add_child(hopper_panel)
+	hopper_panel.setup(hopper)
 	$UI.add_child(bench)
 	bench.setup(workshop, controls, crew)
 	bench.closed.connect(_after_bench)
@@ -337,7 +352,7 @@ func sell_tree(tree: Node2D) -> bool:
 	trees.erase(tree)
 	for robot in _helpers:
 		if is_instance_valid(robot._target) and robot._target.get_parent() == tree:
-			robot._target = null
+			robot.cancel_target()
 		if robot._last_tree == tree:
 			robot._last_tree = null
 	tree.queue_free()
@@ -368,6 +383,7 @@ func _needs_platform() -> bool:
 func _connect_barrel(barrel: Area2D) -> void:
 	barrel.accept_batch = still.start_distilling
 	pip.watch(barrel)
+	barrel.emptied.connect(hopper.refresh.unbind(1))
 
 func _update_barrel_shop() -> void:
 	var needs_platform := _needs_platform()
@@ -411,6 +427,7 @@ func _add_barrel_upgrade() -> void:
 		slot.add_child(barrel)
 		_connect_barrel(barrel)
 		barrels.append(barrel)
+		hopper.refresh()
 	_update_barrel_shop()
 
 func _schedule_pig_visit() -> void:
@@ -546,18 +563,46 @@ func _best_barrel(kind: StringName) -> Area2D:
 			best = barrel
 	return best
 
-func _route_fruit(fruit_kind: StringName, fruit_texture: Texture2D) -> bool:
+func _order_needs(kind: StringName) -> bool:
+	return current_order != null and current_order.needs.get(kind, 0) > bottle_counts[kind] + crew.underway(kind)
+
+func _order_priorities() -> Array[StringName]:
+	var kinds: Array[StringName] = []
+	var amounts := {}
+	if current_order:
+		for kind in current_order.needs:
+			if not _order_needs(kind):
+				continue
+			# Finish the closest batch first. Keep the order's listing for ties.
+			var barrel := _best_barrel(kind)
+			var amount: int = barrel.current_amount if barrel else 0
+			var index := kinds.size()
+			while index > 0 and amounts[kinds[index - 1]] < amount:
+				index -= 1
+			kinds.insert(index, kind)
+			amounts[kind] = amount
+	for kind in Order.FRUITS:
+		if kind not in kinds and workshop.special.wants(kind):
+			kinds.append(kind)
+	return kinds
+
+func _route_fruit(fruit_kind: StringName, fruit_texture: Texture2D, from_hopper := false) -> bool:
 	var sharing: bool = workshop.special.wants(fruit_kind)
-	var needed: bool = current_order and current_order.needs.get(fruit_kind, 0) > bottle_counts[fruit_kind] + crew.underway(fruit_kind)
-	if not sharing or (needed and not _share_next):
+	if not sharing or (_order_needs(fruit_kind) and not _share_next):
 		var barrel := _best_barrel(fruit_kind)
 		if barrel and barrel.add_fruit(fruit_kind, fruit_texture):
 			if sharing:
 				_share_next = true
+			if from_hopper:
+				hopper.barrel_delivery.emit(fruit_kind, barrel.rim_point.global_position)
+			elif hopper.stored:
+				hopper.refresh()
 			return true
 	if sharing and workshop.special.collect(fruit_kind):
 		_share_next = false
 		_update_special()
+		if not from_hopper and hopper.stored:
+			hopper.refresh()
 		request_save()
 		return true
 	return false
@@ -569,7 +614,7 @@ func _can_robot_collect(fruit: Node2D, helper: Node2D) -> bool:
 		return false
 	if helper.selected_fruit != &"" and fruit.fruit_kind != helper.selected_fruit:
 		return false
-	return _has_room_for(fruit.fruit_kind)
+	return helper.has_room.call(fruit.fruit_kind)
 
 func _has_room_for(kind: StringName) -> bool:
 	if workshop.special.wants(kind):
@@ -580,10 +625,11 @@ func _has_room_for(kind: StringName) -> bool:
 	return false
 
 func _find_robot_fruit(from_position: Vector2, helper: Node2D) -> Node2D:
+	if not helper.has_room.call(&""):
+		return null
 	var nearest: Node2D
 	var nearest_distance := INF
-	# Rebuild only for this synchronous search. The next robot or vacuum
-	# sweep must see any claims and storage changes made in between.
+	# Each synchronous search sees the latest claims and receiving slots.
 	var claimed := {}
 	for other in _helpers:
 		if other == helper or not is_instance_valid(other._target):
@@ -592,14 +638,11 @@ func _find_robot_fruit(from_position: Vector2, helper: Node2D) -> Node2D:
 		if other._target.is_on_ground() and other.reserves(other._target):
 			claimed[other._target] = true
 
-	var room := {}
 	for tree in trees:
 		var kind: StringName = tree.get_meta("variety")
 		if helper.selected_fruit != &"" and helper.selected_fruit != kind:
 			continue
-		if not room.has(kind):
-			room[kind] = _has_room_for(kind)
-		if not room[kind] or not crew.covers(tree, helper):
+		if not crew.covers(tree, helper):
 			continue
 		# Preserve tree and fruit order for ties. Dropped cargo can be far
 		# from its parent tree, so use the fruit's actual position.
@@ -648,16 +691,18 @@ func _accept_order(order: Order) -> void:
 	request_save()
 
 func _show_special() -> void:
+	hopper.refresh()
 	var special := workshop.special
 	if not special.pending:
 		special_scroll.hide()
 		return
-	special_scroll.follow.set_pressed_no_signal(special.accepted)
+	special_scroll.option.set_pressed_no_signal(special.accepted)
 	special_scroll.display(special.pending, special.collected)
 	_update_special()
 
 func _collect_special(enabled: bool) -> void:
 	workshop.special.accepted = enabled
+	hopper.refresh()
 	_update_special()
 	crew.refresh()
 	request_save()
@@ -667,9 +712,9 @@ func _update_special() -> void:
 	if not special.pending:
 		return
 	special_scroll.update_stock(special.collected)
-	special_scroll.follow.disabled = special.finished()
-	special_scroll.follow.add_theme_color_override("font_disabled_color", Color("#6c421c"))
-	special_scroll.follow.text = "Fruit collected" if special.finished() else "Collect fruit"
+	special_scroll.option.disabled = special.finished()
+	special_scroll.option.add_theme_color_override("font_disabled_color", Color("#6c421c"))
+	special_scroll.option.text = "Fruit collected" if special.finished() else "Collect fruit"
 	var status := "Rivet  •  %s owned" % workshop.collection_progress(workshop.blueprint)
 	if workshop.can_restore_frame():
 		status = "Restore a Rivet frame"

@@ -15,7 +15,8 @@ var stars := 0
 var order: Order
 var action := Button.new()
 var rolled := false
-var follow: CheckButton
+var workshop_request := false
+var option: Button
 var _portrait: TextureRect
 var _name: Label
 var _quote: Label
@@ -60,16 +61,16 @@ func _ready() -> void:
 	_portrait.position = Vector2(148, 78) if offer else Vector2(34, 43)
 	_label(_paper, _title, 216 if offer else 47, 36, 25 if offer else 20)
 	if not offer:
-		follow = CheckButton.new()
+		option = CheckButton.new() if workshop_request else Button.new()
 		_work = Label.new()
 		_title.position.x = 82
 		_title.size.x = 170
 		_label(_paper, _work, 249, 24, 15)
-		_paper.add_child(follow)
-		follow.position = Vector2(46, 277)
-		follow.size = Vector2(208, 42)
-		follow.add_theme_font_size_override("font_size", 17)
-		follow.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		_paper.add_child(option)
+		option.size = Vector2(208, 42) if workshop_request else Vector2(160, 37)
+		option.position = Vector2((size.x - option.size.x) / 2, 277)
+		option.add_theme_font_size_override("font_size", 17)
+		option.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	if offer:
 		_summary = Label.new()
 		_name = Label.new()
@@ -139,8 +140,8 @@ func display(value: Order, stock: Dictionary[StringName, int]) -> void:
 		_name.text = Order.PEOPLE[order.customer][0]
 		_quote.text = "“%s”" % Order.PEOPLE[order.customer][1]
 	else:
-		follow.text = "Collect fruit" if order.special else "Follow order"
-		follow.tooltip_text = "Share fruit with the workshop" if order.special else "Set unpinned helpers to follow this order"
+		option.text = "Collect fruit" if order.special else "Open hopper"
+		option.tooltip_text = "Share fruit with the workshop" if order.special else "Set fruit priority at the hopper"
 	action.tooltip_text = order.perk()
 	_price.text = "1 reward" if order.special else "%d gold" % order.reward
 	_prize_icon.texture = preload("res://scripts/assembly/PartArt.gd").gear() if order.special else COIN
@@ -204,7 +205,8 @@ func _animate_roll(close: bool) -> void:
 	tooltip_text = "Unroll order" if rolled else "Roll up order"
 	_compact.hide()
 	action.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	follow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	option.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	option.focus_mode = Control.FOCUS_NONE
 	action.focus_mode = Control.FOCUS_NONE
 	_roll = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_roll.tween_method(_set_height, size.y, CLOSED_HEIGHT if close else OPEN_HEIGHT, 0.32)
@@ -219,8 +221,9 @@ func _set_height(height: float) -> void:
 func _finish_roll() -> void:
 	_compact.visible = rolled
 	if not rolled:
-		follow.mouse_filter = Control.MOUSE_FILTER_STOP
+		option.mouse_filter = Control.MOUSE_FILTER_STOP
 		action.mouse_filter = Control.MOUSE_FILTER_STOP
+		option.focus_mode = Control.FOCUS_ALL
 		action.focus_mode = Control.FOCUS_ALL
 	queue_redraw()
 

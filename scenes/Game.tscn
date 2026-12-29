@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://bci73j25wp6c3"]
 
 [ext_resource type="Script" uid="uid://dmyhtmwdqwjvl" path="res://scripts/Game.gd" id="1_78awf"]
+[ext_resource type="PackedScene" path="res://scenes/FruitHopper.tscn" id="40_hopper"]
 [ext_resource type="PackedScene" uid="uid://ccab3hivigpn5" path="res://scenes/Tree.tscn" id="2_s0nni"]
 [ext_resource type="PackedScene" uid="uid://b4gdrisbosb4j" path="res://scenes/Barrel.tscn" id="3_aug50"]
 [ext_resource type="PackedScene" uid="uid://cjo4t2sab2hsr" path="res://scenes/Fruit.tscn" id="3_s0nni"]
@@ -156,6 +157,9 @@ scale = Vector2(0.5, 0.5)
 z_index = 1
 position = Vector2(658, 786)
 scale = Vector2(0.5, 0.5)
+
+[node name="FruitHopper" parent="." instance=ExtResource("40_hopper")]
+position = Vector2(738, 964)
 
 [node name="BarrelPlatforms" type="Node2D" parent="."]
 z_index = 2

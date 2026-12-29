@@ -58,7 +58,7 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(path)
 	if ok:
-		print("Barrel routing, helper priorities and Pip handoff tests passed")
+		print("Barrel routing, hopper priorities and Pip handoff tests passed")
 	quit(0 if ok else 1)
 
 func _test_routing() -> bool:
@@ -104,43 +104,53 @@ func _test_ground_search() -> bool:
 	assert(game._find_robot_fruit(origin, first) == a)
 	for barrel in game.barrels:
 		assert(barrel.add_fruit(&"plum", null))
+	assert(game._find_robot_fruit(origin, first) == a)
+	assert(game.hopper.reserve("other", game.hopper.capacity) == game.hopper.capacity)
 	return game._find_robot_fruit(origin, first) == null
 
 func _test_crew() -> bool:
 	var k = game.robot_helper
 	var r = game.get_node("Rivet")
-	game.gold = 15
-	assert(game.crew.gear.toggle(game, r, "claw"))
-	game.current_order = Order.new("Market", {&"apple": 2, &"pear": 1}, 0)
+	var hopper = game.hopper
+	game.current_order = Order.new("Market", {&"plum": 2, &"pear": 1}, 0)
 	for i in 4:
 		game.barrels[2].add_fruit(&"pear", null)
 	game.crew.refresh()
-	assert(k.selected_fruit == &"pear" and r.selected_fruit == &"pear")
+	assert(hopper.following and hopper.priorities() == [&"pear", &"plum"])
+	assert(k.selected_fruit == &"" and r.selected_fruit == &"")
 	game._spawn_helper("rivet")
-	game._spawn_helper("rivet")
-	assert(game.workshop.inventory.receive("attachment/claw"))
-	assert(game.crew.gear.toggle(game, game._helpers[3], "claw"))
-	game.crew.refresh()
-	assert(game._helpers[2].selected_fruit == &"apple" and game._helpers[3].selected_fruit == &"apple")
-	# With only apples on the ground, the collector can work while the picker handles the pear.
+	assert(game.crew.job(game._helpers[2]).mode == Crew.FREE)
 	var apple = game.varieties.apple
 	apple._spawn_fruit_at(Vector2(170, 968), null, {"state": Fruit.State.FRESH_ON_GROUND, "angle": 0, "left": 10.0})
-	game.crew.refresh()
-	assert(k.selected_fruit == &"apple" and r.selected_fruit == &"pear")
-	var pear = game.varieties.pear
-	pear._spawn_fruit_at(Vector2(650, 968), null, {"state": Fruit.State.FRESH_ON_GROUND, "angle": 0, "left": 10.0})
 	k._target = apple.active_fruits[0]
+	assert(hopper.reserve(k.crew_id) == 1)
+	game.crew_panel.open(r)
+	assert(game.crew_panel._modes.size() == 4)
+	game.crew_panel._modes[Crew.PLUM - Crew.FREE].pressed.emit()
+	game.crew_panel._areas[1].pressed.emit()
+	game.crew_panel.dismiss()
+	# Changing the outlet policy must never cancel a robot's live pickup or its pin.
+	hopper.set_follow(false)
 	game.crew.refresh()
-	assert(k.selected_fruit == &"apple" and k._target == apple.active_fruits[0])
-	k._target = null
-	game.crew.refresh()
-	assert(k.selected_fruit == &"pear")
-	assert(game._route_fruit(&"pear", null))
-	game.crew.refresh()
-	assert(k.selected_fruit == &"apple" and r.selected_fruit == &"apple")
-	game.crew.assign(k, Crew.FREE, 0)
-	game.crew.assign(r, Crew.PLUM, 1)
-	return k.selected_fruit == &"" and r.selected_fruit == &"plum" and not game.crew.covers(pear, r)
+	assert(k._target == apple.active_fruits[0] and hopper.has_claim(k.crew_id))
+	assert(r.selected_fruit == &"plum" and not game.crew.covers(game.varieties.pear, r))
+	hopper.set_follow(true)
+	k.cancel_target()
+	# The rotation cursor points to apple before and after the pear transfer.
+	# Lane two should still choose plum once the pear order is covered.
+	hopper.restore({"level": 4, "stock": {&"apple": 3, &"plum": 2, &"pear": 2}})
+	hopper._transfer()
+	assert(game.barrels[2].current_amount == 5 and game.barrels[0].current_amount == 1)
+	assert(hopper.stock.pear == 1 and hopper.stock.apple == 3 and hopper.stock.plum == 1)
+	assert(hopper.priorities() == [&"plum"])
+	game.bottle_counts.plum = 2
+	assert(hopper.priorities().is_empty())
+	game.current_order = Order.new("Market", {&"apple": 1, &"plum": 3}, 0)
+	assert(hopper.priorities() == [&"plum", &"apple"])
+	game.barrels[1].add_fruit(&"apple", null)
+	assert(hopper.priorities() == [&"apple", &"plum"])
+	game.current_order = null
+	return hopper.priorities().is_empty() and r.selected_fruit == &"plum"
 
 func _test_automatic_handoff() -> bool:
 	game.gold = 15
@@ -156,7 +166,7 @@ func _test_automatic_handoff() -> bool:
 		game.barrels[2].add_fruit(&"pear", null)
 	game.crew.refresh()
 	for robot in game._helpers:
-		assert(robot.selected_fruit == &"pear")
+		assert(robot.selected_fruit == &"")
 		robot.set_physics_process(true)
 	for i in 320:
 		await process_frame

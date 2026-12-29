@@ -11,8 +11,12 @@ func approach(robot, x: float, reach: float, in_range := false) -> void:
 		facing = -1.0
 	elif x + reach > robot.world_bounds.y - CLEARANCE:
 		facing = 1.0
-	robot.artwork.transform = Transform2D(Vector2(facing, 0), Vector2.DOWN, Vector2.ZERO)
-	destination = robot.global_position.x if in_range else x - facing * reach
+	robot.artwork.transform = Transform2D(Vector2(facing, 0), Vector2.DOWN, robot.artwork.position)
+	# Match Node2D's position precision so the last step can actually reach the goal.
+	var stop: Vector2 = robot.global_position
+	if not in_range:
+		stop.x = x - facing * reach
+	destination = stop.x
 
 func walk(robot, distance: float) -> bool:
 	var x: float = robot.global_position.x

@@ -70,11 +70,16 @@ func execute(target: Fruit) -> void:
 			if not crop.is_empty():
 				tree.rattle(art.rate)
 				if _bucket:
-					var caught := crop.filter(func(fruit): return fruit.try_pick())
+					# Reserve the extra catches together before any fruit detaches.
+					var limit: int = 1 + robot.hopper.reserve(robot.crew_id, crop.size() - 1)
+					var caught := crop.slice(0, limit).filter(func(fruit): return fruit.try_pick())
+					for fruit in crop.slice(limit):
+						fruit.shake_loose()
+					robot.holding = true
 					await art.shake_trunk(caught)
-					# Check storage again at the rim. Overflow falls normally.
 					for fruit in caught:
-						fruit._get_collected()
+						robot.take_fruit(fruit)
+					robot.holding = false
 				else:
 					for fruit in crop:
 						fruit.shake_loose()
@@ -86,8 +91,10 @@ func execute(target: Fruit) -> void:
 	# A wrist swap during the reach cancels the pick. Already-held fruit
 	# finishes its pickup before the next job starts.
 	if robot.task == self and is_instance_valid(target) and valid(target) and target.try_pick():
+		robot.holding = true
 		await art.stow(target)
-		target._get_collected()
+		robot.take_fruit(target)
+		robot.holding = false
 		if not _bucket:
 			await art.raise_hand()
 	else:

@@ -14,6 +14,29 @@ The camera spans three fixed screen widths. Pan with A/D, arrow keys or middle d
 - Barrels hold five fruit of one kind. Routing favors matching batches. Each extra platform supports three separately purchased barrels. Platforms and barrels cost 5 gold each, up to nine barrels total.
 - Pip moves ready batches to available still segments. The tower expands from one to four segments. The conveyor and three tank upgrades are separate purchases. Each tank level buffers two finished batches. Regular orders count collected bottles by fruit type.
 
+## Fruit hopper
+
+Click the wooden hopper between the pear tree and the rack to check its inventory and buy upgrades. New and older orchards receive the basic hopper for free. The three varieties share storage space and keep separate counts.
+
+| Level | Building | Fruit capacity | Fruit per second | Upgrade cost |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Basic Fruit Hopper | 10 | 1 | Free |
+| 2 | Reinforced Hopper | 15 | 1.5 | 10 gold |
+| 3 | Mechanical Fruit Crusher | 20 | 2 | 20 gold |
+| 4 | Automated Distribution Station | 30 | 4 | 35 gold |
+
+Rivet reserves space before travelling to fruit. Each successful pickup goes straight into the hopper. Rivet can then look for another target without leaving the orchard. Vacuum sweeps and bursts keep their tool limits. A shaker without a bucket drops fruit onto the ground. With a bucket it catches as many as will fit and shakes the rest loose.
+
+Reservations protect fruit being picked, even during a tool change. Cancelling an unfinished reach releases unused space. Helpers wait when every slot is occupied or reserved and resume when a slot opens.
+
+The hopper sends whole fruit to matching barrels or active workshop requests, one fruit per unit. It skips blocked varieties and resumes when a suitable barrel opens. The last upgrade checks two destinations every half second. Manual collection still goes directly to an eligible destination.
+
+Use **Follow orders** in the hopper panel to send fruit needed by the current order first. You can also reach the panel from **Open hopper** on the order scroll. The switch starts on in new orchards. The panel lists fruit in priority order.
+
+The hopper counts finished stock and batches already underway. Among varieties still needed, it favors the fullest compatible barrel, breaking ties in the order shown on the scroll. An accepted workshop request comes next. If none of those varieties can move, the hopper rotates through available fruit. Switching off **Follow orders** uses that rotation for every transfer. Neither setting changes what Rivet picks.
+
+The lamp flashes blue after a pickup, turns amber when waiting for barrels and red when no slots remain. Click to distinguish a full hopper running at maximum speed from a rack with no compatible barrel. Escape or Done returns to the orchard.
+
 ## Orders and progression
 
 Choose one of three offers. Active order scrolls can be rolled up. Shipping deducts only the requested stock. Regular pay is one gold per unit plus bonuses.
@@ -34,7 +57,11 @@ First restoration fits the body, steam engine and both legs. Complete the seven 
 
 Each robot starts with two ground claws and no bucket. Customize its nickname, paint, cosmetic head and equipment. Removed or displaced upgrades return to a shared drawer. Fitting a spare is free.
 
-Open **Robot bench > Customize > Skin** to switch any Rivet between Original, Bee, Racer and Mossy for free. Bee has fluttering wings and honeycomb trim, Racer has racing stripes and a chrome exhaust, and Mossy has trailing ivy and daisies. Each helper remembers its own skin and keeps its name, assignment and arm attachments. Bee, Racer and Mossy can equip the tree-picking claw, shaker, vacuum and bucket. They use standard travel and tool speeds. Switch back to Original to restore that robot's paint, head, tracks and engine. Those upgrades stay reserved for the robot while a fixed skin is active.
+Open **Robot bench > Customize > Skin** to switch any Rivet between Original, Bee, Racer and Mossy for free. Bee has honeycomb trim and occasionally takes flight while waiting or travelling. It tucks its boots, hovers for a few seconds and lands in time to pick fruit. Racer has racing stripes, a chrome exhaust and wheels, and Mossy has trailing ivy and daisies. Racer's wheels come with the skin for free and have no speed bonus.
+
+Each helper remembers its own skin and keeps its name, assignment and arm attachments. Bee, Racer and Mossy can equip the tree-picking claw, shaker, vacuum and bucket. They use standard travel and tool speeds. Switch back to Original to restore that robot's paint, head, travel upgrade and engine. Those upgrades stay reserved for the robot while a fixed skin is active.
+
+On Original, choose **Tracks** or **Wheels** in the **Travel upgrade** row. Hover over either style to preview it. Build the upgrade once or fit a spare, then switch styles for free. Each Rivet remembers its choice even if the upgrade goes back in the drawer.
 
 | Equipment | Slot | Gold | Professor Cog reward | Effect |
 | --- | --- | ---: | --- | --- |
@@ -42,11 +69,11 @@ Open **Robot bench > Customize > Skin** to switch any Rivet between Original, Be
 | Tree shaker | Right arm | 15 | No | Drop ripe fruit, or catch it with the bucket. |
 | Steam vacuum | Right arm | 15 | No | Gather up to three fallen fruits per sweep. |
 | Harvest bucket | Left arm | 10 | Yes | Catch fruit from the shaker or tree-picking claw. |
-| Tracks | Travel | 10 | No | 50% faster travel. |
+| Travel upgrade (Tracks or Wheels) | Travel | 10 | No | 50% faster travel with either style. |
 | Twin-cylinder engine | Engine | 20 | No | 30% faster tool actions. |
 | Experimental engine | Engine | 20 | No | Random short speed bursts when ready. Vacuum bursts collect up to ten fruit. |
 
-Choose one right arm and one engine at a time. Crew assignments support following orders, free harvest or a pinned fruit, with optional area limits. Team follow changes preserve pinned varieties.
+Choose one right arm and one engine at a time. Helpers harvest freely by default. Pin a fruit or choose a work area in **Manage crew** to limit a helper's search.
 
 See the [attachment catalog](../scripts/assembly/AttachmentCatalog.gd) for tool capabilities and reward eligibility, and [RobotGear](../scripts/assembly/RobotGear.gd) for slot conflicts and spares.
 

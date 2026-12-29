@@ -5,6 +5,7 @@ const PARTS := preload("res://assets/rivet.png")
 const BOILER := Rect2(208, 12, 551, 484)
 const Head = preload("res://scripts/robots/RivetHead.gd")
 const RivetSkin = preload("res://scripts/robots/RivetSkin.gd")
+const Wheels = preload("res://scripts/robots/RivetWheels.gd")
 const HEAD := Head.HEAD
 const STACK := Rect2(1468, 72, 240, 405)
 const BOOT := Rect2(52, 508, 340, 286)
@@ -28,6 +29,8 @@ const IdleGestures = preload("res://scripts/robots/IdleGestures.gd")
 const ENAMEL = preload("res://assets/robot_enamel.gdshader")
 
 var tracks := GearArt.new("tracks")
+var wheels := false
+var _wheel_angle := 0.0
 var engine := GearArt.new("twin")
 var boost := preload("res://scripts/assembly/ExperimentalEngine.gd").new()
 var clamp_head := GearArt.new("shaker")
@@ -66,6 +69,8 @@ var _gaze := REST
 var _time := 0.0
 var _phase := 0.0
 var _stride := 0.0
+var _tuck := 0.0
+var altitude := 0.0
 var _blink_in := 2.0
 var _body := Vector2.ZERO
 var _basket := Vector2.ZERO
@@ -90,6 +95,7 @@ var head := Head.new()
 var skin: RivetSkin
 var _pose_changed := true
 var _had_foreground := false
+var _shadow := Node2D.new()
 var _stack := Node2D.new()
 var _gauge := Node2D.new()
 
@@ -115,10 +121,9 @@ func _ready() -> void:
 	engine.position = ENGINE_MOUNT
 	# Keep the fixed outlines in their original paint order. The shadow
 	# sits over the tracks, the stack behind the boiler and the dial on top.
-	var shadow := Node2D.new()
-	shadow.show_behind_parent = true
-	shadow.draw.connect(_draw_shadow.bind(shadow))
-	add_child(shadow)
+	_shadow.show_behind_parent = true
+	_shadow.draw.connect(_draw_shadow)
+	add_child(_shadow)
 	_stack.show_behind_parent = true
 	_stack.draw.connect(_draw_stack)
 	add_child(_stack)
@@ -145,15 +150,18 @@ func mount(visual: Script, bucket: bool) -> void:
 	if get_tree().paused:
 		_redraw_pose()
 
-func configure(parts: Array, paint: Color, skin_id := Gear.ORIGINAL) -> void:
+func configure(parts: Array, paint: Color, skin_id := Gear.ORIGINAL, drive_style := "tracks") -> void:
 	shaker = "shaker" in parts
 	vacuum.visible = "vacuum" in parts
-	tracks.visible = "tracks" in parts
+	# Racer includes the artwork even when no travel upgrade is fitted.
+	wheels = skin_id == "racer" or ("tracks" in parts and drive_style == "wheels")
+	tracks.visible = "tracks" in parts and not wheels
 	boost.equip("experimental" in parts)
 	engine.kind = "experimental" if boost.enabled else "twin"
 	engine.visible = boost.enabled or "twin" in parts
 	material.set_shader_parameter("enamel", paint)
 	_stack.visible = not engine.visible and skin_id == Gear.ORIGINAL
+	queue_redraw()
 	if head.skin_id == skin_id:
 		return
 	head.skin_id = skin_id
@@ -166,18 +174,35 @@ func configure(parts: Array, paint: Color, skin_id := Gear.ORIGINAL) -> void:
 		add_child(skin)
 	_redraw_pose()
 
+func roll_drive(distance: float) -> void:
+	if tracks.visible:
+		tracks.roll(distance)
+	elif wheels:
+		_wheel_angle = fposmod(_wheel_angle + distance / Wheels.RADIUS, TAU)
+		_pose_changed = true
+
+func set_altitude(height: float) -> void:
+	# Only the rig moves vertically. The shadow stays on the path beneath it.
+	altitude = height
+	position.y = -height
+	_shadow.position.y = height
+	_tuck = smoothstep(0.0, 46.0, height)
+	var fade := smoothstep(0.0, 90.0, height)
+	_shadow.scale = Vector2.ONE * (1.0 - 0.28 * fade)
+	_shadow.modulate.a = 1.0 - 0.56 * fade
+
 func walk(distance: float) -> void:
 	_moving = true
 	_travel = distance
-	if tracks.visible:
-		tracks.roll(distance)
+	if tracks.visible or wheels:
+		roll_drive(distance)
 		return
-	_phase += distance * TAU / (GroundArms.GAIT_SPEED * 0.4)
-	_stride = 1.0
+	_stride = 1.0 - _tuck
+	_phase += distance * _stride * TAU / (GroundArms.GAIT_SPEED * 0.4)
 
 func _physics_process(delta: float) -> void:
 	_time += delta
-	arms.travel(0.0 if tracks.visible else _travel / delta)
+	arms.travel(0.0 if tracks.visible or wheels or _tuck > 0.4 else _travel / delta)
 	_travel = 0.0
 	_blink_in -= delta
 	if _blink_in < -0.14:
@@ -238,7 +263,7 @@ func _notification(what: int) -> void:
 func _redraw_pose() -> void:
 	_pose_changed = false
 	if skin:
-		skin.pose(_body, _time, _stride)
+		skin.pose(_body, _time, _stride, _tuck)
 	if _stack.visible:
 		_stack.position = _body
 	_gauge.position = _body + (skin.dial if skin else Vector2(14, -68))
@@ -268,7 +293,7 @@ func _shoulder(side := 1.0) -> Vector2:
 	return _body + Vector2(side * SHOULDER.x, SHOULDER.y)
 
 func _idle_pose(delta: float) -> void:
-	var free := not _moving and not working and not boost.active
+	var free := not _moving and not working and not boost.active and _tuck == 0.0
 	idle.tick(delta, free)
 	_moving = false
 	_nod = 0
@@ -379,8 +404,12 @@ func suck_in(sprite: Sprite2D, index: int, burst := false) -> void:
 	, 0.0, 1.0, 0.39)
 	pull.tween_callback(fruit.queue_free)
 
+func _contact_point(point: Vector2) -> Vector2:
+	# A reach can start in midair. Aim from the pose at touchdown.
+	return to_local(point) + Vector2.UP * altitude
+
 func clamp_trunk(point: Vector2) -> void:
-	_gaze = to_local(point)
+	_gaze = _contact_point(point)
 	_catch_position = Vector2(_gaze.x, -34)
 	var motion := _motion()
 	motion.tween_property(self, "pressure", 1.0, 0.2)
@@ -439,7 +468,7 @@ func fold_bucket() -> void:
 	_gaze = REST
 
 func reach_for(point: Vector2) -> void:
-	var goal := to_local(point) + FRUIT_CENTER
+	var goal := _contact_point(point) + FRUIT_CENTER
 	_gaze = goal
 	var motion := _motion()
 	motion.tween_property(self, "pressure", 1.0, 0.26)
@@ -518,16 +547,22 @@ func _part(region: Rect2, center: Vector2, size: Vector2, angle := 0.0) -> void:
 	draw_set_transform(center, angle)
 	draw_texture_rect_region(PARTS, Rect2(-size * 0.5, size), region)
 
-func _draw_shadow(canvas: Node2D) -> void:
-	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.135))
-	canvas.draw_circle(Vector2.ZERO, 58.0, Color(0.18, 0.08, 0.0, 0.32), true, -1, true)
+func _draw_shadow() -> void:
+	_shadow.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.135))
+	_shadow.draw_circle(Vector2.ZERO, 58.0, Color(0.18, 0.08, 0.0, 0.32), true, -1, true)
 
 func _draw() -> void:
-	if not tracks.visible:
+	if wheels:
+		Wheels.draw_tire(self, Vector2(21, -28), _wheel_angle, false)
+	elif not tracks.visible:
 		for side in [1.0, -1.0]:
 			var lift := maxf(-sin(_phase) * side, 0.0) * _stride
 			var foot := Vector2(side * (22 + 14 * cos(_phase) * _stride + 4 * _pose_pressure), -18 - 11 * lift)
-			_part(BOOT, foot, Vector2(44, 37), -0.32 * lift * cos(_phase))
+			var angle := -0.32 * lift * cos(_phase)
+			if _tuck > 0.0:
+				foot += Vector2(-6, -9 + 2 * sin(_time * 7.0 + side)) * _tuck
+				angle += (0.32 + 0.12 * side) * _tuck
+			_part(BOOT, foot, Vector2(44, 37), angle)
 	if fitting or shaker:
 		if skin:
 			_part(GEAR, _shoulder(), Vector2(24, 24), _pose_pressure)
@@ -537,6 +572,8 @@ func _draw() -> void:
 		draw_texture_rect_region(RivetSkin.ATLAS, RivetSkin.TANK, skin.boiler)
 	else:
 		_part(BOILER, _body + Vector2(0, -64), Vector2(98, 86))
+	if wheels:
+		Wheels.draw_tire(self, Vector2(-42, -25), _wheel_angle, true)
 	if not has_bucket:
 		return
 	var axle := _shoulder(-1.0)

@@ -177,17 +177,20 @@ func _test() -> bool:
 	game.order_picker.cards[0].action.pressed.emit()
 	assert(not paused and game.current_order)
 	var kind = quick.needs.keys()[0]
-	assert(game.robot_helper.selected_fruit == kind)
+	assert(game.hopper.following and game.robot_helper.selected_fruit == &"")
 	var rivet = game.get_node("Rivet")
 	game.crew.assign(rivet, Crew.PLUM, 1)
-	game.order_scroll.follow.button_pressed = false
+	game.order_scroll.option.pressed.emit()
+	assert(paused and game.hopper_panel.visible and game.hopper_panel._follow.button_pressed)
+	game.hopper_panel._follow.button_pressed = false
+	game.hopper_panel.dismiss()
+	assert(not game.hopper.following and not paused)
 	assert(rivet.selected_fruit == &"plum" and game.robot_helper.selected_fruit == &"")
 	assert(not game.crew.covers(game.get_node("Tree"), rivet))
-	game.order_scroll.follow.button_pressed = true
 	for barrel in game.barrels:
 		barrel.add_fruit(&"plum" if kind != &"plum" else &"apple", null)
 	game.crew.refresh()
-	assert(game.robot_helper.selected_fruit == game.barrels[0]._batch_fruit_kind)
+	assert(game.robot_helper.selected_fruit == &"")
 	game.workshop.special.regular_count = game.workshop.special.threshold - 1
 	_ship()
 	assert(game.gold == 5 and game.deliveries == 1)
@@ -199,7 +202,7 @@ func _test() -> bool:
 	game._route_fruit(&"plum", null)
 	game._route_fruit(&"apple", null)
 	assert(game.workshop.special.pending.packed(game.workshop.special.collected) > 0)
-	game.special_scroll.follow.button_pressed = false
+	game.special_scroll.option.button_pressed = false
 	assert(not game.workshop.special.accepted)
 	game.gold = 90
 	game._buy_barrel_upgrade()
@@ -236,6 +239,7 @@ func _test() -> bool:
 	var progress = game.workshop.special.snapshot()
 	await _load_game()
 	assert(not paused and game.gold == before)
+	assert(not game.hopper.following and game.robot_helper.selected_fruit == &"")
 	assert(game.gold_count.text == str(game.gold))
 	assert(game.current_order.snapshot() == botanist.snapshot() and game.workshop.special.snapshot() == progress)
 	assert(game.crew.job(game.get_node("Rivet")).area == 1 and game.get_node("Rivet").selected_fruit == &"plum")
@@ -248,7 +252,7 @@ func _test() -> bool:
 	assert(game.fox_den.lanterns == 2 and game.fox_den.stash == ["gold"])
 	assert(game.barrels.size() == 4 and game.barrels[3]._timer.time_left > 6.0)
 	assert(game.still.conveyor_installed and game.still.boiler_count == 2)
-	game.special_scroll.follow.button_pressed = true
+	game.special_scroll.option.button_pressed = true
 	var special = game.workshop.special
 	for i in special.threshold:
 		special.regular_shipped()

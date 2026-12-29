@@ -159,17 +159,19 @@ func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> voi
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_get_collected()
 
-func _get_collected() -> void:
+func _get_collected(receiver := Callable()) -> bool:
 	if not is_on_ground() and state != State.PICKED:
-		return
-	if accept_collection.is_valid() and not accept_collection.call(fruit_kind, sprite.texture):
+		return false
+	var destination := receiver if receiver.is_valid() else accept_collection
+	if destination.is_valid() and not destination.call(fruit_kind, sprite.texture):
 		# The last space can fill while the picker is retracting its arm.
 		if state == State.PICKED:
 			fall_duration = 0.28
 			_fall()
-		return
+		return false
 	_remove_fruit()
 	collected.emit(self)
+	return true
 
 func is_on_ground() -> bool:
 	return state == State.FRESH_ON_GROUND or state == State.ROTTEN

@@ -7,12 +7,13 @@ const Assembly = preload("res://scripts/assembly/RobotAssembly.gd")
 const Rewards = preload("res://scripts/assembly/PartRewards.gd")
 const Special = preload("res://scripts/assembly/SpecialOrders.gd")
 const Catalog = preload("res://scripts/assembly/RobotCatalog.gd")
+const Legacy = preload("res://scripts/assembly/LegacyRobots.gd")
 
 var inventory := Inventory.new()
 var assembly := Assembly.new(inventory)
 var special := Special.new()
 const SAVE_PATH := "user://workshop.cfg"
-const VERSIONS := [1, 2, 3, 4]
+const VERSIONS := [1, 2, 3, 4, 5]
 var path := SAVE_PATH
 var orchard: Dictionary = {}
 var legacy_gear: Dictionary = {}
@@ -65,7 +66,7 @@ func save() -> bool:
 	if not writable:
 		return false
 	var data := ConfigFile.new()
-	data.set_value("workshop", "version", 4)
+	data.set_value("workshop", "version", 5)
 	if capture.is_valid():
 		orchard = capture.call()
 	if orchard.is_empty() and not legacy_gear.is_empty():
@@ -83,6 +84,22 @@ func save() -> bool:
 		push_error("Could not save robot progress (%s)" % error_string(err))
 		return false
 	saved.emit()
+	return true
+
+static func _valid_hopper(hopper: Variant) -> bool:
+	if not hopper is Dictionary or not hopper.get("stock") is Dictionary or not hopper.get("cargo") is Dictionary:
+		return false
+	if not hopper.get("level") is int or not hopper.get("next", 0) is int:
+		return false
+	if typeof(hopper.get("left", 0.0)) not in [TYPE_FLOAT, TYPE_INT]:
+		return false
+	for kind in Special.FRUITS:
+		var amount = hopper.stock.get(kind, 0)
+		if not amount is int or amount < 0:
+			return false
+	for load in hopper.cargo.values():
+		if not load is Array or load.any(func(kind): return kind not in Special.FRUITS):
+			return false
 	return true
 
 # Read-only menu probe. Older saves may contain just the workshop.
@@ -110,6 +127,8 @@ static func can_continue(file: String = SAVE_PATH) -> bool:
 		return false
 	if world.is_empty():
 		return data.has_section_key("workshop", "parts") or data.has_section_key("workshop", "built")
+	if data.get_value("workshop", "version") >= 5 and not _valid_hopper(world.get("hopper")):
+		return false
 	if not world.has_all(["gold","stock","deliveries","stars","rare","share","order","offers",
 			"trees","sty","guaranteed","bags","platforms","barrels","station","pip","follow",
 			"jobs","helpers","lanterns","stash","prizes","trips","pickups","camera"]):
@@ -142,11 +161,20 @@ func restore() -> void:
 		push_warning("Unrecognized robot progress file")
 		return
 	if data.get_value("workshop", "version") < 3:
-		preload("res://scripts/assembly/LegacyRobots.gd").migrate(data)
+		Legacy.migrate(data)
 	if data.get_value("workshop", "version") < 4:
-		preload("res://scripts/assembly/LegacyRobots.gd").unify_upgrades(data)
+		Legacy.unify_upgrades(data)
 	legacy_gear = data.get_value("workshop", "legacy_gear", {})
 	orchard = data.get_value("orchard", "state", {})
+	# A workshop-only edit can save the migrated state before Game installs
+	# its snapshot callback. Give that first v5 write a valid station too.
+	if not orchard.is_empty() and data.get_value("workshop", "version") < 5:
+		orchard.hopper = {"level": 1, "stock": {}, "cargo": {}}
+	if not orchard.is_empty() and not _valid_hopper(orchard.get("hopper")):
+		writable = false
+		orchard = {}
+		push_warning("Could not read saved hopper inventory")
+		return
 	inventory.restore(data.get_value("workshop", "parts", {}))
 	var selected: String = data.get_value("workshop", "blueprint", "")
 	blueprint = selected if Catalog.MODELS.has(selected) else "rivet"

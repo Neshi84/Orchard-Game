@@ -151,7 +151,7 @@ func _start() -> void:
 	game._helpers[1].set_physics_process(false)
 	robot = game.robot_helper
 	game.crew.assign(robot, Crew.APPLE, 0)
-	game.trees[0].accept_fruit = func(_kind, _texture):
+	robot.accept_pickup = func(_kind, _texture):
 		accepted += 1
 		return true
 	adapter = robot.get_node("RobotV2Adapter")
@@ -164,6 +164,9 @@ func _gear() -> bool:
 	robot.configure(["tracks"], Color.TRANSPARENT)
 	await physics_frame
 	assert(adapter.visible and adapter.rig.drive.kind == &"tracks")
+	robot.configure(["tracks"], Color.TRANSPARENT, "classic", "original", "wheels")
+	await physics_frame
+	assert(robot.artwork.visible and robot.artwork.wheels and not adapter.visible)
 	robot.configure([], Color.TRANSPARENT)
 	await physics_frame
 	assert(adapter.visible and adapter.rig.drive.kind == selected)

@@ -65,7 +65,7 @@ func _test_engines() -> bool:
 func _test_sweep() -> bool:
 	var tree = game.trees[0]
 	var accepted := [0]
-	tree.accept_fruit = func(_kind, _art):
+	collector.accept_pickup = func(_kind, _art):
 		accepted[0] += 1
 		return true
 	collector.position.x = 240

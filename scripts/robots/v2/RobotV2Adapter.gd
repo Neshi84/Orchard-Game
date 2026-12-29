@@ -47,7 +47,7 @@ func _sync() -> void:
 	# until the current reach or carry has finished on the original rig.
 	var travel := robot.position.x - _last_x
 	_last_x = robot.position.x
-	var unsupported := art.vacuum.visible or art.shaker or art.engine.visible
+	var unsupported := art.vacuum.visible or art.shaker or art.engine.visible or art.wheels
 	visible = not unsupported and not art.skin and art.head.style == art.head.DEFAULT
 	art.visible = not visible
 	if not visible:
