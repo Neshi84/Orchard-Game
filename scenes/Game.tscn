@@ -25,6 +25,7 @@
 [ext_resource type="Texture2D" path="res://assets/hedgehog_stump.png" id="28_stump"]
 [ext_resource type="Texture2D" path="res://assets/bottle_crate.png" id="17_crate"]
 [ext_resource type="Script" path="res://scripts/BottleCrate.gd" id="18_crate_script"]
+[ext_resource type="Script" path="res://scripts/CrateInspect.gd" id="41_inspect"]
 [ext_resource type="Script" uid="uid://b2q4asmeq7lpd" path="res://scripts/OrderScroll.gd" id="19_order_scroll"]
 [ext_resource type="Script" uid="uid://b8pgxg0a8txyv" path="res://scripts/OrderPicker.gd" id="27_order_picker"]
 [ext_resource type="Texture2D" path="res://assets/gold_coin.svg" id="20_gold_coin"]
@@ -240,6 +241,7 @@ capacity = 5
 [node name="Still" parent="." unique_id=188314992 instance=ExtResource("4_kiw3p")]
 z_index = 2
 position = Vector2(1555, 844.4)
+packing_arm = true
 
 [node name="Rivet" parent="." instance=ExtResource("26_rivet")]
 position = Vector2(310, 988)
@@ -293,6 +295,16 @@ position = Vector2(0, -7)
 position = Vector2(28, -7)
 
 [node name="InTransit" type="Node2D" parent="BottleCrate"]
+
+[node name="Inspect" type="TextureButton" parent="BottleCrate"]
+offset_left = -60.0
+offset_top = -35.0
+offset_right = 60.0
+offset_bottom = 33.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+tooltip_text = "Open bottle inventory (I)"
+script = ExtResource("41_inspect")
 
 [node name="FrontSlats" type="Sprite2D" parent="BottleCrate"]
 z_index = 2
@@ -428,6 +440,55 @@ stretch_mode = 5
 
 [node name="GoldCount" type="Label" parent="UI/GoldNoticeBoard/Total"]
 layout_mode = 2
+text = "0"
+label_settings = SubResource("LabelSettings_gold_count")
+
+[node name="InventoryButton" type="TextureButton" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -591.0
+offset_top = 18.0
+offset_right = -371.0
+offset_bottom = 128.0
+grow_horizontal = 0
+mouse_default_cursor_shape = 2
+tooltip_text = "Open bottle inventory (I)"
+texture_normal = ExtResource("7_notice_board")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="UI/InventoryButton"]
+offset_left = 30.0
+offset_top = 32.0
+offset_right = 190.0
+offset_bottom = 56.0
+mouse_filter = 2
+theme_override_fonts/font = SubResource("SystemFont_notice_board")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.23, 0.1, 0.03, 1)
+text = "Inventory (I)"
+horizontal_alignment = 1
+
+[node name="Total" type="HBoxContainer" parent="UI/InventoryButton"]
+offset_left = 29.0
+offset_top = 53.0
+offset_right = 191.0
+offset_bottom = 90.0
+mouse_filter = 2
+alignment = 1
+
+[node name="Crate" type="TextureRect" parent="UI/InventoryButton/Total"]
+custom_minimum_size = Vector2(58, 38)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("17_crate")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Count" type="Label" parent="UI/InventoryButton/Total"]
+layout_mode = 2
+mouse_filter = 2
 text = "0"
 label_settings = SubResource("LabelSettings_gold_count")
 

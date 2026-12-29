@@ -206,7 +206,7 @@ func _start_project(model: String) -> void:
 	_restoration.queue_free()
 	_restoration = null
 	_choose_buttons.clear()
-	if _claim_on_choice and state.special.finished() and state.has_reward():
+	if _claim_on_choice and state.special.pending and state.has_reward():
 		_claim_on_choice = false
 		claim_requested.emit()
 	else:

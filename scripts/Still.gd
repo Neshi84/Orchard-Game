@@ -19,6 +19,8 @@ const CopperWorkshop = preload("res://scripts/CopperWorkshop.gd")
 @export var distill_time: float = 6.0
 @export var bottle_fill_time: float = 0.6
 @export var fruits_per_bottle: int = 5
+## Fit the fixed arm and forklift dock with the existing conveyor purchase.
+@export var packing_arm := false
 
 var state: State = State.IDLE
 var bottle_crate: Node2D
@@ -32,9 +34,6 @@ var purchase_upgrade: Callable
 var available_coins := 0
 var _bottling_queue: Array[int] = []
 var _active_slot := -1
-var _batch_size: int
-var _bottles_remaining: int
-var _batch_bottle_scene: PackedScene
 var _batch_fruit_kind: StringName
 var _full_bottle: Area2D
 var _timers := {}
@@ -50,7 +49,9 @@ var _tank_button: Button
 @onready var stream: ColorRect = $PourStream
 @onready var pour_sound: AudioStreamPlayer = $PourSound
 @onready var bottle_pickup_sound: AudioStreamPlayer = $BottlePickupSound
-@onready var steam_jets: Array[CPUParticles2D] = [$Artwork/LidMount/BoilerJointSteam, $Artwork/TankMount/CondenserJointSteam]
+@onready var steam_jets: Array[CPUParticles2D] = [
+	$Artwork/LidMount/BoilerJointSteam, $Artwork/TankMount/CondenserJointSteam
+]
 
 func _ready() -> void:
 	_build_upgrade_controls()
@@ -71,6 +72,8 @@ func _build_upgrade_controls() -> void:
 	_conveyor_button.position = Vector2(147, -38)
 	_conveyor_button.text = "Conveyor %d" % CONVEYOR_COST
 	_conveyor_button.tooltip_text = "Fit a conveyor to carry full bottles to the crate"
+	if packing_arm:
+		_conveyor_button.tooltip_text = "Pack 12 bottles per crate and call the forklift automatically"
 	_conveyor_button.pressed.connect(install_conveyor)
 
 func _make_upgrade_button(width: float) -> Button:
@@ -129,11 +132,17 @@ func install_conveyor() -> bool:
 	_enable_conveyor()
 	return true
 
-func _enable_conveyor() -> void:
+func _enable_conveyor(packed := 0) -> void:
 	conveyor_installed = true
 	artwork.show_clockwork()
 	conveyor.show()
-	bottle_crate.show_clockwork_crate()
+	if packing_arm:
+		_tank_button.position.y = -225
+		bottle_crate.install_dock(packed)
+		conveyor.install_arm(bottle_crate.dock)
+		conveyor.indexed.connect(_on_indexed)
+	else:
+		bottle_crate.show_clockwork_crate()
 	_convey_waiting_bottle()
 	_update_boilers()
 
@@ -167,13 +176,18 @@ func start_distilling(fruit_amount: int, fruit_kind: StringName = &"apple") -> b
 	if slot < 0:
 		return false
 	var quantity := maxi(1, floori(float(fruit_amount) / maxi(fruits_per_bottle, 1)))
-	_slots[slot] = {"fruit": fruit_kind, "scene": selected_scene, "quantity": quantity, "ready": false}
+	_slots[slot] = _batch(fruit_kind, selected_scene, quantity, false)
 	if state == State.IDLE:
 		state = State.DISTILLING
 	_update_boilers()
 	_distill_batch(slot)
 	started_distilling.emit()
 	return true
+
+# A batch stays in its original queue position until the last bottle lands.
+# "sent" counts bottles past the belt, still included in the uncredited quantity.
+func _batch(kind: StringName, scene: PackedScene, count: int, ready_to_fill: bool) -> Dictionary:
+	return {"fruit": kind, "scene": scene, "quantity": count, "size": count, "sent": 0, "ready": ready_to_fill}
 
 func _distill_batch(slot: int, remaining := -1.0) -> void:
 	var delay := distill_time if remaining < 0 else remaining
@@ -190,10 +204,11 @@ func _distill_batch(slot: int, remaining := -1.0) -> void:
 func _store_ready_batches() -> void:
 	if tank_level == 0:
 		return
-	if _active_slot >= 0:
-		_active_slot = _store_batch(_active_slot)
 	for i in _bottling_queue.size():
-		_bottling_queue[i] = _store_batch(_bottling_queue[i])
+		var source := _bottling_queue[i]
+		_bottling_queue[i] = _store_batch(source)
+		if source == _active_slot:
+			_active_slot = _bottling_queue[i]
 
 func _store_batch(slot: int) -> int:
 	if slot < MAX_BOILERS:
@@ -205,25 +220,27 @@ func _store_batch(slot: int) -> int:
 	return slot
 
 func _start_next_batch(elapsed := 0.0) -> void:
-	if _active_slot >= 0 or _bottling_queue.is_empty():
+	if _active_slot >= 0:
 		return
-	_active_slot = _bottling_queue.pop_front()
-	var batch := _slots[_active_slot]
-	_batch_fruit_kind = batch["fruit"]
-	_batch_bottle_scene = batch["scene"]
-	_batch_size = batch["quantity"]
-	_bottles_remaining = _batch_size
-	_fill_next_bottle(elapsed)
+	for slot in _bottling_queue:
+		var batch := _slots[slot]
+		if batch.sent < batch.quantity:
+			_active_slot = slot
+			_batch_fruit_kind = batch.fruit
+			_fill_next_bottle(batch.scene, elapsed)
+			return
+	state = State.IDLE if _timers.is_empty() else State.DISTILLING
+	if not _bottling_queue.is_empty():
+		state = State.CONVEYING
+	_update_boilers()
 
-func _fill_next_bottle(elapsed := 0.0) -> void:
+func _fill_next_bottle(scene: PackedScene, elapsed: float) -> void:
 	state = State.DISTILLING
-	var bottle = _batch_bottle_scene.instantiate()
+	var bottle = scene.instantiate()
 	bottle.crate = bottle_crate
 	bottle_spawn_point.add_child(bottle)
-	var sprite: Sprite2D = bottle.sprite
-	var sprite_bottom := sprite.transform * Vector2(0, sprite.get_rect().end.y)
-	bottle.position.y = -sprite_bottom.y
-	bottle.collected.connect(_on_bottle_collected)
+	bottle.position.y = -bottle.foot_offset()
+	bottle.collected.connect(_on_bottle_collected, CONNECT_ONE_SHOT)
 	stream.offset_bottom = to_local(bottle.mouth.global_position).y
 	stream.show()
 	pour_sound.play()
@@ -241,20 +258,29 @@ func _fill_next_bottle(elapsed := 0.0) -> void:
 	pour_sound.stop()
 	steam_jets[1].emitting = false
 	steam_jets[1].hide()
-	_bottles_remaining -= 1
 	state = State.WAITING_FOR_PICKUP
 	_full_bottle = bottle
 	bottle.mark_full()
 	_convey_waiting_bottle()
 	_update_boilers()
-	if _bottles_remaining == 0:
-		finished_distilling.emit(_batch_size)
+	var batch := _slots[_active_slot]
+	if batch.quantity == batch.sent + 1:
+		finished_distilling.emit(batch.size)
+
+# The stop now owns this bottle. Another variety can start filling while the
+# arm works, but neither Pip nor an order can spend this unit before release.
+func _on_indexed() -> void:
+	_slots[_active_slot].sent += 1
+	_full_bottle = null
+	_active_slot = -1
+	_start_next_batch()
 
 func _update_boilers() -> void:
 	_tank_button.visible = tank_level < TANK_COSTS.size() and available_coins >= TANK_COSTS[tank_level]
 	if tank_level < TANK_COSTS.size():
 		_tank_button.text = "Tank   %d" % TANK_COSTS[tank_level]
-		_tank_button.tooltip_text = "Store up to %d finished batches and free their segments for Pip" % ((tank_level + 1) * SLOTS_PER_LEVEL)
+		var capacity := (tank_level + 1) * SLOTS_PER_LEVEL
+		_tank_button.tooltip_text = "Store up to %d finished batches and free their segments for Pip" % capacity
 	var stored: Array[StringName] = []
 	for slot in range(MAX_BOILERS, _slots.size()):
 		stored.append(_slots[slot].get("fruit", &""))
@@ -274,6 +300,8 @@ func _update_boilers() -> void:
 			status = "%s · Distilling" % str(batch["fruit"]).capitalize()
 			if batch["ready"]:
 				status = "%s · Queued" % str(batch["fruit"]).capitalize()
+			if batch.sent:
+				status = "Packing %s" % str(batch.fruit).to_lower()
 			if index == _active_slot:
 				status = "Collect bottle" if state == State.WAITING_FOR_PICKUP else "Bottling"
 				if state == State.CONVEYING:
@@ -307,25 +335,27 @@ func take_full_bottle(carrier: Node2D) -> Area2D:
 	return bottle
 
 func _on_bottle_collected() -> void:
-	var fruit_kind := _batch_fruit_kind
+	var fruit_kind: StringName = _slots[_bottling_queue[0]].fruit
 	bottle_pickup_sound.play()
 	_advance_batch()
 	bottle_collected.emit(fruit_kind)
 
 func _advance_batch() -> void:
-	_full_bottle = null
-	if _bottles_remaining > 0:
-		_fill_next_bottle()
-		return
-	_slots[_active_slot] = {}
-	_active_slot = -1
-	_store_ready_batches()
-	state = State.IDLE
-	for batch in _slots:
-		if not batch.is_empty():
-			state = State.DISTILLING
-			break
-	_update_boilers()
+	var head := _bottling_queue[0]
+	var batch := _slots[head]
+	if batch.sent > 0:
+		batch.sent -= 1
+	else:
+		# Manual pickup, fox theft or the original single-bottle conveyor.
+		_full_bottle = null
+		_active_slot = -1
+	batch.quantity -= 1
+	if batch.quantity == 0:
+		_bottling_queue.pop_front()
+		_slots[head] = {}
+		_store_ready_batches()
+	if _active_slot >= 0:
+		_update_boilers()
 	_start_next_batch()
 
 
@@ -334,37 +364,36 @@ func pending_units(kind: StringName) -> int:
 	var total := 0
 	for i in _slots.size():
 		if _slots[i].get("fruit") == kind:
-			total += _remaining(i)
+			total += _slots[i].quantity
 	return total
-
-func _remaining(i: int) -> int:
-	if i == _active_slot:
-		return _bottles_remaining + int(_full_bottle != null)
-	return _slots[i].quantity
 
 func snapshot() -> Dictionary:
 	var batches := []
 	for i in _slots.size():
 		if _slots[i].is_empty():
 			continue
-		batches.append({"slot": i, "kind": _slots[i].fruit, "amount": _remaining(i),
+		batches.append({"slot": i, "kind": _slots[i].fruit, "amount": _slots[i].quantity,
 			"left": _timers[i].time_left if _timers.has(i) else -1.0})
 	var queue := _bottling_queue.duplicate()
-	if _active_slot >= 0:
-		queue.push_front(_active_slot)
-	var elapsed := _fill_motion.get_total_elapsed_time() if _fill_motion else bottle_fill_time
+	# Restore the oldest outstanding bottle at the nozzle. A partial fill
+	# behind a gripped bottle must never become the head's elapsed time.
+	var elapsed := 0.0
+	if not queue.is_empty():
+		elapsed = bottle_fill_time
+		if _fill_motion and _slots[queue[0]].sent == 0:
+			elapsed = _fill_motion.get_total_elapsed_time()
 	return {"levels": boiler_count, "tank": tank_level, "belt": conveyor_installed, "batches": batches,
-		"queue": queue, "elapsed": elapsed if _active_slot >= 0 else 0.0}
+		"queue": queue, "elapsed": elapsed,
+		"packed": bottle_crate.dock.packed if conveyor_installed and packing_arm else 0}
 
 func restore(saved: Dictionary) -> void:
 	boiler_count = saved.levels
 	_set_tank_level(saved.get("tank", 0))
 	if saved.belt:
-		_enable_conveyor()
+		_enable_conveyor(saved.get("packed", 0))
 	var scenes := {&"apple": bottle_scene, &"plum": plum_bottle_scene, &"pear": pear_bottle_scene}
 	for batch in saved.batches:
-		_slots[batch.slot] = {"fruit": batch.kind, "scene": scenes[batch.kind],
-			"quantity": batch.amount, "ready": batch.left < 0.0}
+		_slots[batch.slot] = _batch(batch.kind, scenes[batch.kind], batch.amount, batch.left < 0.0)
 		state = State.DISTILLING
 		if batch.left >= 0.0:
 			_distill_batch(batch.slot, batch.left)

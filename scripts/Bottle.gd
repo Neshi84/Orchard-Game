@@ -20,6 +20,9 @@ func mark_full() -> void:
 	set_fill_level(1.0)
 	input_pickable = true
 
+func foot_offset() -> float:
+	return (sprite.transform * Vector2(0, sprite.get_rect().end.y)).y
+
 func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	if not input_pickable:
 		return
@@ -28,7 +31,12 @@ func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> voi
 		if has_meta("stolen_kind"):
 			set_meta("redeemed", true)
 		var tween := create_tween()
-		if is_instance_valid(crate):
+		if is_instance_valid(crate) and crate.dock:
+			# A recovered drop is already credited. Keep it out of the packing count.
+			tween.tween_property(self, "position:y", position.y - 24.0, 0.18).set_trans(Tween.TRANS_SINE)
+			tween.parallel().tween_property(self, "modulate:a", 0.0, 0.18)
+			tween.tween_callback(queue_free)
+		elif is_instance_valid(crate):
 			var slot := crate.reserve_slot(self)
 			var opening := slot.global_position - Vector2(0.0, 14.0)
 			tween.tween_method(_fly_to_crate.bind(global_position, opening, scale), 0.0, 1.0, 0.36)
@@ -40,7 +48,8 @@ func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> voi
 
 func drop_into_crate() -> void:
 	var drop := create_tween()
-	drop.tween_property(self, "global_position", crate.opening.global_position, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var fall := drop.tween_property(self, "global_position", crate.opening.global_position, 0.28)
+	fall.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	drop.parallel().tween_property(self, "global_scale", STORED_SCALE, 0.28)
 	drop.tween_callback(_arrive_from_conveyor)
 

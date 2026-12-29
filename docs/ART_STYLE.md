@@ -11,6 +11,9 @@ A sunny, side-on orchard with a painterly valley, saturated fruit and rounded, f
 
 ## Sprite and rig conventions
 
+- The packing arm uses Rivet's gear, telescoping tube, orange cuffs and `PickingClaw.gd`. Keep the shoulder fixed behind the belt and the upright jaws at the bottle mouth. Belt travel is measured in texture pixels. Check the widest plum, tallest apple and the tank button through the full arc.
+- The forklift sheet in `assets/forklift.png` contains the blue body, a separate wheel and an empty crate. The body faces left in the 1536 × 1024 atlas. Mirror only the body for the right-facing approach. Rotate both tires by distance and keep the forks and carried crate on the same pivot. The crate's rear lip sits behind the incoming glass. The front slats and counter cover it on release.
+
 - The hopper sits at the left edge of the rack. Keep the expanded platform post clear of the rim. `FruitHopperArtwork.gd` uses the front rail of `assets/fruit_hopper.png` to mask the fruit pile. Keep the Wood sprite and the rail region aligned when resizing. The lamp, fill dial, gate, brass gears and belt move independently. Gear and belt motion stops when the transfer clock is stopped. The lamp flashes blue when a pickup reaches storage. Rivet keeps its usual tool animations and stays in the orchard.
 
 - Inspect each atlas and its coordinate system before editing. `RivetArtwork.gd` uses game pixels relative to the point between the boots, facing right. `robots/DomeParts.gd` uses the 1536 × 1024 head sheet's source pixels. Retain original proportions, painted contours and joint alignment.

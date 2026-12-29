@@ -4,7 +4,6 @@ extends NinePatchRect
 const Order = preload("res://scripts/OrchardOrder.gd")
 const PAPER = preload("res://assets/order_scroll.svg")
 const COIN = preload("res://assets/gold_coin.svg")
-const FRUIT = preload("res://scripts/FruitLabel.gd").FRUIT_TEXTURES
 const INK := Color("#411e0c")
 const GREEN := Color("#31652c")
 const OPEN_HEIGHT := 411.0
@@ -15,7 +14,6 @@ var stars := 0
 var order: Order
 var action := Button.new()
 var rolled := false
-var workshop_request := false
 var option: Button
 var _portrait: TextureRect
 var _name: Label
@@ -61,13 +59,13 @@ func _ready() -> void:
 	_portrait.position = Vector2(148, 78) if offer else Vector2(34, 43)
 	_label(_paper, _title, 216 if offer else 47, 36, 25 if offer else 20)
 	if not offer:
-		option = CheckButton.new() if workshop_request else Button.new()
+		option = Button.new()
 		_work = Label.new()
 		_title.position.x = 82
 		_title.size.x = 170
 		_label(_paper, _work, 249, 24, 15)
 		_paper.add_child(option)
-		option.size = Vector2(208, 42) if workshop_request else Vector2(160, 37)
+		option.size = Vector2(160, 37)
 		option.position = Vector2((size.x - option.size.x) / 2, 277)
 		option.add_theme_font_size_override("font_size", 17)
 		option.mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -132,7 +130,7 @@ func _icon(parent: Control, asset: Texture2D, width: int) -> TextureRect:
 	parent.add_child(icon)
 	return icon
 
-func display(value: Order, stock: Dictionary[StringName, int]) -> void:
+func display(value: Order, stock: Dictionary[StringName, int], icons: Dictionary) -> void:
 	order = value
 	_title.text = order.title
 	_portrait.texture = Order.portrait(order.customer)
@@ -140,15 +138,15 @@ func display(value: Order, stock: Dictionary[StringName, int]) -> void:
 		_name.text = Order.PEOPLE[order.customer][0]
 		_quote.text = "“%s”" % Order.PEOPLE[order.customer][1]
 	else:
-		option.text = "Collect fruit" if order.special else "Open hopper"
-		option.tooltip_text = "Share fruit with the workshop" if order.special else "Set fruit priority at the hopper"
+		option.text = "View bottles" if order.special else "Open hopper"
+		option.tooltip_text = "Both orders use the same stock" if order.special else "Set fruit priority at the hopper"
 	action.tooltip_text = order.perk()
 	_price.text = "1 reward" if order.special else "%d gold" % order.reward
 	_prize_icon.texture = preload("res://scripts/assembly/PartArt.gd").gear() if order.special else COIN
 	set_process(order.special)
 	queue_redraw()
 	if stars:
-		_summary.text = "%d fruit" % order.quantity if order.special else "%d bottles" % order.quantity
+		_summary.text = "%d bottles" % order.quantity
 		_detail.text = order.perk()
 	_counts.clear()
 	for child in _rows.get_children():
@@ -159,7 +157,8 @@ func display(value: Order, stock: Dictionary[StringName, int]) -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 9)
 		_rows.add_child(row)
-		_icon(row, FRUIT[kind], 40 if stars else 32)
+		var icon := _icon(row, icons[kind], 40 if stars else 32)
+		icon.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		var fruit := Label.new()
 		_label(row, fruit, 0, 0, 24 if stars else 20)
 		fruit.text = String(kind).capitalize()
@@ -179,6 +178,8 @@ func update_stock(stock: Dictionary[StringName, int]) -> void:
 		var have := stock[kind] if stars else mini(stock[kind], order.needs[kind])
 		var label := _counts[kind]
 		label.text = "%s / %d" % [str(have) if have < 1000 else "999+", order.needs[kind]]
+		if order.needs[kind] == 0:
+			label.text = "Filled"
 		label.add_theme_color_override("font_color", GREEN if have >= order.needs[kind] else INK)
 	if stars:
 		action.text = "Accept" if order.packed(stock) < order.quantity else "Accept · Ready"

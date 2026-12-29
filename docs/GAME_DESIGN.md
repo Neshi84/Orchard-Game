@@ -12,7 +12,7 @@ The camera spans three fixed screen widths. Pan with A/D, arrow keys or middle d
 - Sunburst saplings are earned apples with 1.5× spawn frequency. Fertilizer doubles a tree's spawn clock for 30 seconds.
 - Fruit grows, ripens, falls, rots and disappears. Players can click fallen fruit, including rotten fruit before it disappears. Rivet's tools distinguish ripe fruit on trees from fallen fruit.
 - Barrels hold five fruit of one kind. Routing favors matching batches. Each extra platform supports three separately purchased barrels. Platforms and barrels cost 5 gold each, up to nine barrels total.
-- Pip moves ready batches to available still segments. The tower expands from one to four segments. The conveyor and three tank upgrades are separate purchases. Each tank level buffers two finished batches. Regular orders count collected bottles by fruit type.
+- Pip moves ready batches to available still segments. The tower expands from one to four segments. The conveyor and three tank upgrades are separate purchases. Each tank level buffers two finished batches.
 
 ## Fruit hopper
 
@@ -29,17 +29,31 @@ Rivet reserves space before travelling to fruit. Each successful pickup goes str
 
 Reservations protect fruit being picked, even during a tool change. Cancelling an unfinished reach releases unused space. Helpers wait when every slot is occupied or reserved and resume when a slot opens.
 
-The hopper sends whole fruit to matching barrels or active workshop requests, one fruit per unit. It skips blocked varieties and resumes when a suitable barrel opens. The last upgrade checks two destinations every half second. Manual collection still goes directly to an eligible destination.
+The hopper sends whole fruit to matching barrels. It skips blocked varieties and resumes when a suitable barrel opens. The last upgrade checks two destinations every half second. Manual collection goes directly to an eligible barrel.
 
 Use **Follow orders** in the hopper panel to send fruit needed by the current order first. You can also reach the panel from **Open hopper** on the order scroll. The switch starts on in new orchards. The panel lists fruit in priority order.
 
-The hopper counts finished stock and batches already underway. Among varieties still needed, it favors the fullest compatible barrel, breaking ties in the order shown on the scroll. An accepted workshop request comes next. If none of those varieties can move, the hopper rotates through available fruit. Switching off **Follow orders** uses that rotation for every transfer. Neither setting changes what Rivet picks.
+The hopper counts finished stock and batches already underway. It covers regular orders first, favoring the fullest compatible barrel and breaking ties in scroll order. Next it prioritizes any additional bottles needed for the special order. If none of those varieties can move, the hopper rotates through available fruit. Switching off **Follow orders** uses that rotation for every transfer. Neither setting changes what Rivet picks.
 
 The lamp flashes blue after a pickup, turns amber when waiting for barrels and red when no slots remain. Click to distinguish a full hopper running at maximum speed from a rack with no compatible barrel. Escape or Done returns to the orchard.
 
+## Bottle inventory
+
+Click **Inventory** beside the gold counter, click the wooden crate, press **I** or choose **View bottles** on a special order. The sign shows the number of bottles in stock, abbreviated to **999+** above 999. The menu pauses the orchard and shows the exact total, counts for apple, plum and pear, and how many more bottles you need to fill both orders. Press **I**, **Escape** or **Done** to return.
+
+Click a full bottle to collect it by hand. The starter crate displays up to three bottles. Recovered bottles also go into inventory. Shipping removes only the requested quantities.
+
+### Packing arm and forklift
+
+Buy **Conveyor** for 5 gold to fit the belt and packing arm together. If a bottle is already waiting, it goes first. The belt stops for pickup and the next bottle can fill while the arm works. The shoulder light is dim at rest, gold while working and orange when a bottle is waiting for space. The line resumes automatically.
+
+Each bottle enters inventory when the claw releases it. A counter on the wooden crate shows how many bottles the arm has packed. At **12/12** the counter turns green and a blue forklift drives in, lifts the crate and reverses away. The next bottle can wait at the end of the belt. Packing resumes as soon as the replacement crate is in place.
+
+Click the crate to check inventory. You can ship individual bottles at any time. Shipping, recovered bottles and the forklift leaving the screen have no effect on the packing counter.
+
 ## Orders and progression
 
-Choose one of three offers. Active order scrolls can be rolled up. Shipping deducts only the requested stock. Regular pay is one gold per unit plus bonuses.
+Choose one of three offers. Active order scrolls can be rolled up. Regular pay is one gold per unit plus bonuses.
 
 | Offer | Requirements and rewards |
 | --- | --- |
@@ -47,9 +61,9 @@ Choose one of three offers. Active order scrolls can be rolled up. Shipping dedu
 | Town Market or Seed Exchange | Alternates with delivery count. Market takes 8 split across two varieties and pays 2 extra gold. Exchange takes 6–8 of one variety and adds a Sunburst sapling. |
 | Harvest Fair | 5–6 of each variety, a 50% bonus rounded up and a festival star. Every third star gives a Sunburst sapling. |
 
-Professor Cog requests **fruit directly** alongside regular orders. Each random threshold of 5–8 regular shipments resets the counter and rolls the next threshold. Requests total 50–70 fruit with at least 10 of each variety. Additional requests queue while one is pending. Collection starts enabled and can be toggled. When both orders need the same variety, routing shares incoming fruit and accounts for batches underway.
+Every 5–8 regular shipments, Professor Cog requests **10–14 bottles**, with at least two of each variety. Additional requests queue while one is pending. Both scrolls count the bottles already in inventory. If both orders are ready, you can choose which to fill first. Shipping a regular order or claiming a workshop reward spends those bottles and updates the other scroll.
 
-Claim one random workshop item instead of gold. Construction parts in inventory or fitted on the blueprint are excluded. The tree claw and bucket can each be awarded once per build cycle. Buying a tool does not consume its reward eligibility. If the pool is exhausted, the claim waits for assembly.
+Claim one random workshop item. Construction parts in inventory or fitted on the blueprint are excluded. The tree claw and bucket can each be awarded once per build cycle. Buying a tool does not consume its reward eligibility. If you postpone restoration or need to assemble Rivet before earning more parts, the request stays open and the bottles remain available.
 
 ## Rivet and the workshop
 

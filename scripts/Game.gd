@@ -42,6 +42,9 @@ const ROW_HEIGHT := 180.0
 @onready var robot_helper = $RobotHelper
 @onready var pip = $Pip
 @onready var bottle_crate = $BottleCrate
+@onready var bottle_scenes := {
+	&"apple": still.bottle_scene, &"plum": still.plum_bottle_scene, &"pear": still.pear_bottle_scene
+}
 @onready var pigsty = $Pigsty
 @onready var pig = $Pigsty/Pig
 @onready var pig_visit_timer: Timer = $PigVisitTimer
@@ -68,11 +71,11 @@ var _helpers: Array[Node2D] = []
 var crew := preload("res://scripts/OrchardCrew.gd").new()
 var crew_panel := preload("res://scripts/CrewPanel.gd").new()
 var hopper_panel := preload("res://scripts/FruitHopperPanel.gd").new()
+var inventory_panel := preload("res://scripts/BottleInventory.gd").new()
 var special_scroll := preload("res://scripts/OrderScroll.gd").new()
 var offers: Array[Order] = []
 var deliveries := 0
 var festival_stars := 0
-var _share_next := false
 var _save_pending := false
 var _autosave := 0.0
 const OrchardSave = preload("res://scripts/OrchardSave.gd")
@@ -124,7 +127,6 @@ func _ready() -> void:
 	still.bottle_collected.connect(_on_bottle_collected)
 	order_scroll.action.pressed.connect(_ship_order)
 	order_scroll.option.pressed.connect(hopper_panel.open)
-	special_scroll.workshop_request = true
 	special_scroll.name = "WorkshopRequest"
 	special_scroll.size = Vector2(300, 411)
 	special_scroll.position = Vector2(1201, 132)
@@ -132,7 +134,7 @@ func _ready() -> void:
 	$UI.add_child(special_scroll)
 	$UI.move_child(special_scroll, order_scroll.get_index())
 	special_scroll.action.pressed.connect(_ship_special)
-	special_scroll.option.toggled.connect(_collect_special)
+	special_scroll.option.pressed.connect(inventory_panel.open)
 	$UI/PauseMenu.save_game = workshop.save
 	order_picker.chosen.connect(_accept_order)
 	pig_visit_timer.timeout.connect(_on_pig_visit_timeout)
@@ -146,13 +148,11 @@ func _ready() -> void:
 	_schedule_hedgehog_visit()
 	if not workshop.orchard.is_empty():
 		OrchardSave.restore(self, workshop.orchard)
-	elif workshop.special.pending:
-		workshop.special.accepted = true
 	if preview_robot_v2:
 		robot_helper.add_child(load("res://scripts/robots/v2/RobotV2Adapter.gd").new())
 	_show_special()
 	if current_order:
-		order_scroll.display(current_order, bottle_counts)
+		order_scroll.display(current_order, bottle_counts, inventory_panel.bottle_textures)
 		if workshop.orchard.get("rolled", false):
 			order_scroll._animate_roll(true)
 	else:
@@ -279,6 +279,8 @@ func _setup_world_navigation() -> void:
 	crew_panel.setup(crew, controls)
 	$UI.add_child(hopper_panel)
 	hopper_panel.setup(hopper)
+	$UI.add_child(inventory_panel)
+	inventory_panel.setup(self)
 	$UI.add_child(bench)
 	bench.setup(workshop, controls, crew)
 	bench.closed.connect(_after_bench)
@@ -563,15 +565,18 @@ func _best_barrel(kind: StringName) -> Area2D:
 			best = barrel
 	return best
 
-func _order_needs(kind: StringName) -> bool:
-	return current_order != null and current_order.needs.get(kind, 0) > bottle_counts[kind] + crew.underway(kind)
+func bottles_requested(kind: StringName) -> int:
+	var total: int = current_order.needs.get(kind, 0) if current_order else 0
+	if workshop.special.pending:
+		total += workshop.special.pending.needs[kind]
+	return total
 
 func _order_priorities() -> Array[StringName]:
 	var kinds: Array[StringName] = []
 	var amounts := {}
 	if current_order:
 		for kind in current_order.needs:
-			if not _order_needs(kind):
+			if current_order.needs[kind] <= bottle_counts[kind] + crew.underway(kind):
 				continue
 			# Finish the closest batch first. Keep the order's listing for ties.
 			var barrel := _best_barrel(kind)
@@ -581,31 +586,23 @@ func _order_priorities() -> Array[StringName]:
 				index -= 1
 			kinds.insert(index, kind)
 			amounts[kind] = amount
-	for kind in Order.FRUITS:
-		if kind not in kinds and workshop.special.wants(kind):
-			kinds.append(kind)
+	# A bottle can cover either order, but producing enough for both takes
+	# the sum of their requirements. Keep regular shortages first.
+	if workshop.special.pending:
+		for kind in Order.FRUITS:
+			if kind not in kinds and bottles_requested(kind) > bottle_counts[kind] + crew.underway(kind):
+				kinds.append(kind)
 	return kinds
 
 func _route_fruit(fruit_kind: StringName, fruit_texture: Texture2D, from_hopper := false) -> bool:
-	var sharing: bool = workshop.special.wants(fruit_kind)
-	if not sharing or (_order_needs(fruit_kind) and not _share_next):
-		var barrel := _best_barrel(fruit_kind)
-		if barrel and barrel.add_fruit(fruit_kind, fruit_texture):
-			if sharing:
-				_share_next = true
-			if from_hopper:
-				hopper.barrel_delivery.emit(fruit_kind, barrel.rim_point.global_position)
-			elif hopper.stored:
-				hopper.refresh()
-			return true
-	if sharing and workshop.special.collect(fruit_kind):
-		_share_next = false
-		_update_special()
-		if not from_hopper and hopper.stored:
-			hopper.refresh()
-		request_save()
-		return true
-	return false
+	var barrel := _best_barrel(fruit_kind)
+	if not barrel or not barrel.add_fruit(fruit_kind, fruit_texture):
+		return false
+	if from_hopper:
+		hopper.barrel_delivery.emit(fruit_kind, barrel.rim_point.global_position)
+	elif hopper.stored:
+		hopper.refresh()
+	return true
 
 func _can_robot_collect(fruit: Node2D, helper: Node2D) -> bool:
 	if not is_instance_valid(fruit) or not fruit.is_on_ground():
@@ -617,8 +614,6 @@ func _can_robot_collect(fruit: Node2D, helper: Node2D) -> bool:
 	return helper.has_room.call(fruit.fruit_kind)
 
 func _has_room_for(kind: StringName) -> bool:
-	if workshop.special.wants(kind):
-		return true
 	for barrel in barrels:
 		if barrel.can_accept_fruit(kind):
 			return true
@@ -657,14 +652,15 @@ func _find_robot_fruit(from_position: Vector2, helper: Node2D) -> Node2D:
 
 func _on_bottle_collected(fruit_kind: StringName) -> void:
 	bottle_counts[fruit_kind] += 1
+	inventory_panel.update_total()
 	if current_order:
 		order_scroll.update_stock(bottle_counts)
+	_update_special()
 	request_save()
 
 func _stock_display() -> void:
-	bottle_crate.show_stock(bottle_counts, {
-		&"apple": still.bottle_scene, &"plum": still.plum_bottle_scene, &"pear": still.pear_bottle_scene
-	})
+	inventory_panel.update_total()
+	bottle_crate.show_stock(bottle_counts, bottle_scenes)
 
 func _present_orders(shipped: Order = null) -> void:
 	if offers.is_empty():
@@ -679,53 +675,39 @@ func _present_orders(shipped: Order = null) -> void:
 	var festival := "Festival stars  %d / 3   •   Every 3 stars earn a Sunburst sapling" % (festival_stars % 3)
 	if shipped and shipped.customer == Order.Customer.FESTIVAL and festival_stars % 3 == 0:
 		festival = "Festival prize!   +1 Sunburst apple sapling"
-	order_picker.present(bottle_counts, offers, shipped, progress + "      |      " + festival)
+	var note := progress + "      |      " + festival
+	order_picker.present(bottle_counts, inventory_panel.bottle_textures, offers, shipped, note)
 
 func _accept_order(order: Order) -> void:
 	if current_order or order.special or order not in offers:
 		return
 	current_order = order
 	offers.clear()
-	order_scroll.display(order, bottle_counts)
+	order_scroll.display(order, bottle_counts, inventory_panel.bottle_textures)
 	crew.refresh()
 	request_save()
 
 func _show_special() -> void:
-	hopper.refresh()
 	var special := workshop.special
 	if not special.pending:
 		special_scroll.hide()
 		return
-	special_scroll.option.set_pressed_no_signal(special.accepted)
-	special_scroll.display(special.pending, special.collected)
+	special_scroll.display(special.pending, bottle_counts, inventory_panel.bottle_textures)
 	_update_special()
-
-func _collect_special(enabled: bool) -> void:
-	workshop.special.accepted = enabled
-	hopper.refresh()
-	_update_special()
-	crew.refresh()
-	request_save()
 
 func _update_special() -> void:
 	var special := workshop.special
 	if not special.pending:
 		return
-	special_scroll.update_stock(special.collected)
-	special_scroll.option.disabled = special.finished()
-	special_scroll.option.add_theme_color_override("font_disabled_color", Color("#6c421c"))
-	special_scroll.option.text = "Fruit collected" if special.finished() else "Collect fruit"
+	special_scroll.update_stock(bottle_counts)
 	var status := "Rivet  •  %s owned" % workshop.collection_progress(workshop.blueprint)
 	if workshop.can_restore_frame():
 		status = "Restore a Rivet frame"
-	if not special.accepted:
-		status = "Collection paused"
 	if special.queued:
 		status += "  +%d" % special.queued
 	special_scroll.show_progress(status)
 	special_scroll.action.tooltip_text = special.pending.perk()
-	special_scroll.action.disabled = not special.finished()
-	if special.finished():
+	if not special_scroll.action.disabled:
 		if workshop.can_restore_frame():
 			special_scroll.action.text = "Restore Rivet"
 			special_scroll.action.tooltip_text = "Restore the first frame and collect a workshop reward"
@@ -739,11 +721,9 @@ func _after_bench() -> void:
 	crew.refresh()
 	_update_special()
 
-func _can_ship_order() -> bool:
-	return current_order != null and current_order.packed(bottle_counts) == current_order.quantity
-
 func _ship_special() -> void:
-	if not workshop.special.finished():
+	var order := workshop.special.pending
+	if not order or order.packed(bottle_counts) != order.quantity:
 		return
 	if workshop.can_restore_frame():
 		bench.open(true)
@@ -751,24 +731,26 @@ func _ship_special() -> void:
 	# Receiving the part saves immediately. Keep the deferred retry on failure.
 	if workshop.has_reward():
 		request_save()
-	var part := workshop.claim_part()
+	var part := workshop.claim_part(bottle_counts)
 	if part.is_empty():
 		bench.open()
 		return
 	var was_rolled := special_scroll.rolled
 	_show_special()
+	_stock_display()
+	if current_order:
+		order_scroll.update_stock(bottle_counts)
+	crew.refresh()
 	bench.announce(part)
 	if special_scroll.rolled != was_rolled:
 		request_save()
 
 func _ship_order() -> void:
-	if not _can_ship_order():
+	if not current_order or not current_order.ship(bottle_counts):
 		return
 	var shipped := current_order
 	current_order = null
 	order_scroll.hide()
-	for kind in shipped.needs:
-		bottle_counts[kind] -= shipped.needs[kind]
 	deliveries += 1
 	gold += shipped.reward
 	if shipped.customer == Order.Customer.BOTANIST:
@@ -781,7 +763,6 @@ func _ship_order() -> void:
 	var previous := workshop.special.pending
 	workshop.special.regular_shipped()
 	if not previous and workshop.special.pending:
-		workshop.special.accepted = true
 		_show_special()
 	elif previous:
 		_update_special()

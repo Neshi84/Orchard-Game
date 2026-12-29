@@ -56,7 +56,9 @@ func _caption(parent: Control, label: Label, font_size: int) -> void:
 	label.add_theme_constant_override("outline_size", 7 if font_size > 30 else 5)
 	parent.add_child(label)
 
-func present(stock: Dictionary[StringName, int], offers: Array, shipped: Order, progress: String) -> void:
+func present(
+	stock: Dictionary[StringName, int], icons: Dictionary, offers: Array, shipped: Order, progress: String
+) -> void:
 	get_tree().paused = true
 	_note.text = progress
 	_heading.text = "Choose your next order" if shipped else "Choose an order"
@@ -76,7 +78,7 @@ func present(stock: Dictionary[StringName, int], offers: Array, shipped: Order, 
 		_arrival_motion.tween_property(_arrival, "modulate:a", 1.0, 0.3).from(0.0)
 		_arrival_motion.tween_method(_roll_in, 0.0, 1.0, 0.85)
 	for i in cards.size():
-		cards[i].display(offers[i], stock)
+		cards[i].display(offers[i], stock, icons)
 	show()
 
 func _roll_in(t: float) -> void:

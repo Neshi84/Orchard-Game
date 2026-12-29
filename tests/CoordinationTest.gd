@@ -149,6 +149,16 @@ func _test_crew() -> bool:
 	assert(hopper.priorities() == [&"plum", &"apple"])
 	game.barrels[1].add_fruit(&"apple", null)
 	assert(hopper.priorities() == [&"apple", &"plum"])
+	# The apple sale is covered, so the missing regular plum comes first.
+	# Two stored pears and one full barrel already cover the special pears.
+	game.workshop.special.restore({"needs": {&"apple": 4, &"plum": 3, &"pear": 3}})
+	game.bottle_counts.apple = 4
+	game.bottle_counts.pear = 2
+	assert(hopper.priorities() == [&"plum", &"apple"])
+	game.bottle_counts.apple += 1
+	game.bottle_counts.plum = 6
+	assert(hopper.priorities().is_empty())
+	game.workshop.special.clear()
 	game.current_order = null
 	return hopper.priorities().is_empty() and r.selected_fruit == &"plum"
 

@@ -69,32 +69,57 @@ func _ship() -> void:
 	game._ship_order()
 
 func _finish_special() -> void:
-	var order = game.workshop.special
-	for i in order.threshold:
-		order.regular_shipped()
-	order.accepted = true
-	game._show_special()
-	for kind in order.pending.needs:
-		while order.wants(kind):
-			order.collect(kind)
-	game._update_special()
+	var special = game.workshop.special
+	if not special.pending:
+		for i in special.threshold - special.regular_count:
+			special.regular_shipped()
+		game._show_special()
+	for kind in special.pending.needs:
+		for i in special.pending.needs[kind] - game.bottle_counts[kind]:
+			game.still.bottle_collected.emit(kind)
+	assert(not game.special_scroll.action.disabled)
 
 func _test_restoration() -> bool:
 	await _load_game()
 	game.order_picker.cards[0].action.pressed.emit()
+	# Stock already on the shelf counts for either order. Shipping the
+	# regular one must immediately invalidate the other claim.
+	var kind = game.current_order.needs.keys()[0]
+	for i in game.current_order.quantity:
+		game.still.bottle_collected.emit(kind)
 	_finish_special()
+	assert(not game.order_scroll.action.disabled)
+	game.order_scroll.action.pressed.emit()
+	assert(game.special_scroll.action.disabled)
 	game._ship_special()
+	assert(not game.bench.visible and game.workshop.special.pending)
+	game.order_picker.cards[2].action.pressed.emit()
+	_finish_special()
+	for fruit in game.current_order.needs:
+		for i in game.current_order.needs[fruit] - game.bottle_counts[fruit]:
+			game.still.bottle_collected.emit(fruit)
+	assert(not game.order_scroll.action.disabled)
+	var before: Dictionary = game.bottle_counts.duplicate()
+	var request = game.workshop.special.pending
+	game.special_scroll.action.pressed.emit()
 	assert(game.bench._restoration.visible)
 	game.bench._restoration.get_node("Close").pressed.emit()
 	assert(not paused and not game.bench.visible)
-	assert(game.workshop.special.finished() and game.workshop.can_restore_frame())
+	assert(game.bottle_counts == before and game.workshop.can_restore_frame())
 	game._ship_special()
 	game.bench._choose_buttons.rivet.pressed.emit()
 	assert(game.bench._reward.visible and game.workshop.Rewards.pool_for(game.workshop.inventory).size() == 4)
-	assert(not game.workshop.special.pending)
+	assert(not game.workshop.special.pending and game.order_scroll.action.disabled)
+	for fruit in request.needs:
+		assert(game.bottle_counts[fruit] == before[fruit] - request.needs[fruit])
+	assert(game.workshop.orchard.stock == game.bottle_counts)
+	var surplus: Dictionary = game.bottle_counts.duplicate()
+	game._ship_order()
+	assert(game.bottle_counts == surplus and game.current_order)
 	game.bench._reward.get_node("Close").pressed.emit()
 	assert(not paused and not game.bench.visible)
 	await _load_game()
+	assert(game.bottle_counts == surplus and not game.workshop.special.pending)
 	assert(game.workshop.blueprint == "rivet" and game.workshop.restored_frame == "rivet")
 	assert(game.workshop.assembly.installed("rivet") == 4)
 	game.bench.open()
@@ -112,7 +137,7 @@ func _test_restoration() -> bool:
 	assert(game.workshop.inventory.spares.claw == 1 and game.workshop.inventory.spares.bucket == 1)
 	_finish_special()
 	game._ship_special()
-	assert(game.bench._workshop.visible and game.workshop.special.finished())
+	assert(game.bench._workshop.visible and game.bottle_counts == game.workshop.special.pending.needs)
 	for id in game.workshop.inventory.cells.duplicate():
 		if not id.is_empty():
 			assert(game.workshop.inventory.install(id, id))
@@ -201,9 +226,16 @@ func _test() -> bool:
 	game._route_fruit(&"plum", null)
 	game._route_fruit(&"plum", null)
 	game._route_fruit(&"apple", null)
-	assert(game.workshop.special.pending.packed(game.workshop.special.collected) > 0)
-	game.special_scroll.option.button_pressed = false
-	assert(not game.workshop.special.accepted)
+	var request = game.workshop.special.pending
+	assert(request.packed(game.bottle_counts) == 0 and game.special_scroll.action.disabled)
+	game.still.bottle_collected.emit(&"plum")
+	assert(game.special_scroll._counts.plum.text == "1 / %d" % request.needs.plum)
+	game.special_scroll.option.pressed.emit()
+	assert(paused and game.inventory_panel.visible)
+	var requested = botanist.needs.keys()[0]
+	var missing: int = botanist.quantity + request.needs[requested] - game.bottle_counts[requested]
+	assert(game.inventory_panel._details[requested].text == "Need %d more" % missing)
+	game.inventory_panel.dismiss()
 	game.gold = 90
 	game._buy_barrel_upgrade()
 	game._buy_barrel_upgrade()
@@ -252,19 +284,19 @@ func _test() -> bool:
 	assert(game.fox_den.lanterns == 2 and game.fox_den.stash == ["gold"])
 	assert(game.barrels.size() == 4 and game.barrels[3]._timer.time_left > 6.0)
 	assert(game.still.conveyor_installed and game.still.boiler_count == 2)
-	game.special_scroll.option.button_pressed = true
+	assert(game.bottle_counts.plum == 1 and game.special_scroll._counts.plum.text.begins_with("1 /"))
 	var special = game.workshop.special
 	for i in special.threshold:
 		special.regular_shipped()
 	assert(special.queued == 1)
 	special.restore(special.snapshot())
 	assert(special.queued == 1)
-	for k in game.workshop.special.pending.needs:
-		while game.workshop.special.wants(k):
-			game.workshop.special.collect(k)
+	_finish_special()
 	game._ship_special()
 	assert(game.bench.visible and game.current_order.customer == Order.Customer.BOTANIST)
-	assert(special.pending and special.accepted and special.queued == 0)
+	assert(special.pending and special.queued == 0 and game.special_scroll.action.disabled)
+	assert(game.get_node("UI/InventoryButton/Total/Count").text == "0")
+	assert(game.workshop.orchard.stock == game.bottle_counts)
 	game.bench.dismiss()
 	_ship()
 	assert(game.rare_saplings == 1)

@@ -1,5 +1,7 @@
 extends Node2D
 
+const PackingDock = preload("res://scripts/PackingDock.gd")
+var dock: PackingDock
 var _next_slot := 0
 
 @onready var slots: Node2D = $Slots
@@ -10,6 +12,19 @@ func show_clockwork_crate() -> void:
 	$Sprite2D.hide()
 	$FrontSlats.hide()
 	$Clockwork.show()
+
+func install_dock(count: int) -> void:
+	$Sprite2D.hide()
+	$FrontSlats.hide()
+	_clear_container(in_transit)
+	for slot in slots.get_children():
+		_clear_container(slot)
+	dock = PackingDock.new()
+	dock.position = Vector2(12, 26)
+	add_child(dock)
+	dock.setup(count)
+	$Inspect.position = Vector2(-48, -51)
+	$Inspect.size = Vector2(120, 77)
 
 func reserve_slot(bottle: Node2D) -> Marker2D:
 	var slot := slots.get_child(_next_slot) as Marker2D
@@ -25,6 +40,8 @@ func store_bottle(bottle: Node2D, slot: Marker2D) -> void:
 	bottle.z_index = 0
 
 func show_stock(stock: Dictionary[StringName, int], scenes: Dictionary) -> void:
+	if dock:
+		return
 	# A pickup already counts while it flies into the crate. Replace those
 	# visuals too, so a late arrival cannot put a shipped item back on display.
 	_clear_container(in_transit)

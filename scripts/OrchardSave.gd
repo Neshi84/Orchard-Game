@@ -33,7 +33,7 @@ static func snapshot(game) -> Dictionary:
 		"gold": game.gold, "stock": game.bottle_counts.duplicate(),
 		"order": game.current_order.snapshot() if game.current_order else {},
 		"offers": orders, "deliveries": game.deliveries, "stars": game.festival_stars,
-		"share": game._share_next, "rare": game.rare_saplings,
+		"rare": game.rare_saplings,
 		"trees": trees,
 		"platforms": game.platforms.get_child_count(),
 		"barrels": game.barrels.map(func(barrel): return barrel.snapshot()),
@@ -56,7 +56,6 @@ static func restore(game, saved: Dictionary) -> void:
 	game.deliveries = saved.deliveries
 	game.festival_stars = saved.stars
 	game.rare_saplings = saved.rare
-	game._share_next = saved.share
 	if not saved.order.is_empty():
 		game.current_order = Order.restore(saved.order)
 	for offer in saved.offers:

@@ -6,7 +6,7 @@ const PEOPLE := [
 	["Grandma Rosie", "Just a few for my neighbors.", "Bless you, dear!"],
 	["Otto the Trader", "Two varieties for my stall!", "Sold out by lunch!"],
 	["Mayor Marigold", "A feast for the whole town!", "The fair is a hit!"],
-	["Professor Cog", "Fresh fruit for my crew!", "A workshop reward!"],
+	["Professor Cog", "Bottles for my workshop!", "A workshop reward!"],
 	["Fern the Botanist", "I’ll trade you a rare sapling.", "Plant it somewhere sunny!"]
 ]
 const ATLAS = preload("res://assets/orchard_customers.png")
@@ -77,6 +77,13 @@ func packed(stock: Dictionary[StringName, int]) -> int:
 	for kind in needs:
 		count += mini(stock.get(kind, 0), needs[kind])
 	return count
+
+func ship(stock: Dictionary[StringName, int]) -> bool:
+	if packed(stock) != quantity:
+		return false
+	for kind in needs:
+		stock[kind] -= needs[kind]
+	return true
 
 func snapshot() -> Dictionary:
 	return {"title": title, "needs": needs, "bonus": bonus, "customer": customer, "welcome": welcome}

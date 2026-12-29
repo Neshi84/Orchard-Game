@@ -6,6 +6,7 @@ uniform bool gold_glass = false;
 uniform vec4 gold_label_ellipse = vec4(0.5, 0.5, 1.0, 1.0);
 uniform vec2 fill_range = vec2(0.94, 0.34);
 uniform float cork_cutoff = 0.154;
+uniform float cork_seat : hint_range(0.0, 1.0) = 1.0;
 
 void fragment() {
 	vec4 glass = COLOR;
@@ -44,7 +45,12 @@ void fragment() {
 	glass.rgb = mix(glass.rgb, mix(empty_glass, liquid, filled), glass_mask);
 	glass.a *= mix(1.0 - glass_mask * 0.27, 1.0, filled);
 
-	// The cork is visible once the finished bottle is ready to collect.
+	// On the packing line the cork drops the last few pixels clear of the spout.
+	if (UV.y < cork_cutoff && fill_level >= 1.0 && cork_seat < 1.0) {
+		float source_y = UV.y + 0.04 * (1.0 - cork_seat);
+		glass = texture(TEXTURE, vec2(UV.x, source_y));
+		glass.a *= smoothstep(0.0, 0.35, cork_seat) * (1.0 - step(cork_cutoff, source_y));
+	}
 	glass.a *= max(smoothstep(cork_cutoff - 0.003, cork_cutoff + 0.003, UV.y), step(1.0, fill_level));
 	COLOR = glass;
 }

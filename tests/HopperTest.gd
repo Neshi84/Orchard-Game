@@ -183,7 +183,7 @@ func _interruptions() -> bool:
 	for frame in 2:
 		await process_frame
 	assert(hopper.reserved == 0 and game.barrels[0].current_amount == 1)
-	# Professor Cog can accept a blocked variety without duplicating it.
+	# A workshop request cannot take raw pears or bypass a blocked rack.
 	for barrel in game.barrels:
 		barrel.add_fruit(&"apple", null)
 	_seed_load(&"pear", 2)
@@ -192,11 +192,11 @@ func _interruptions() -> bool:
 	for i in special.threshold:
 		special.regular_shipped()
 	game._show_special()
-	game._collect_special(true)
+	assert(not game._route_fruit(&"pear", null))
 	for frame in 66:
 		await process_frame
-	assert(hopper.stock.pear == 1 and special.collected.pear == 1)
-	game._collect_special(false)
+	assert(hopper.stock.pear == 2 and game.bottle_counts.pear == 0)
+	assert(game.special_scroll.action.disabled)
 	assert(hopper.blocked and hopper.clock.is_stopped())
 	await _stop()
 	return true

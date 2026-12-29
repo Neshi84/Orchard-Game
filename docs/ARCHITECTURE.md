@@ -11,8 +11,10 @@ Paths below are relative to `scripts/` unless a directory is given. Scene files 
 | `Game.tscn` / `Game.gd` | Gameplay composition root. Registers helpers, binds signals and callbacks, owns currency, world arrays, orders, purchases and checkpoint scheduling. Running this scene directly bypasses startup. |
 | `WorldCamera.gd`, `SaplingShop.gd`, `Fertilizer.gd` | Bounded navigation and previews, planting and sale UI, temporary tree boosts. Game validates placement and owns the shared sorted tree list. |
 | `Tree.gd`, `Fruit.gd` | Spawn points and fruit lifecycle. Collection goes through Game's routing callback, which can refuse a pickup. |
-| `Barrel.gd`, `Pip.gd`, `Still.gd` | Batch state, delivery coordination and processing slots. CopperWorkshop, CrystalTank, PipArtwork and BenchConveyor provide visuals. Bottle and BottleCrate handle output and collection. |
-| `OrchardOrder.gd`, `OrderPicker.gd`, `OrderScroll.gd` | Offer generation, choice and progress UI. Game owns shipping. `assembly/SpecialOrders.gd` maintains the separate request counter, queue and collection totals. |
+| `Barrel.gd`, `Pip.gd`, `Still.gd` | Batch state, delivery coordination and processing slots. CopperWorkshop, CrystalTank and PipArtwork provide visuals. Bottle and BottleCrate handle manual collection and the original conveyor. |
+| `BenchConveyor.gd`, `PackingArm.gd`, `PackingDock.gd`, `robots/Forklift.gd` | Belt handoff, gripper motion, crate count and forklift pickup. Still enables the arm in Game.tscn. |
+| `BottleInventory.gd`, `CrateInspect.gd` | The inventory sign and paused shelf read `Game.bottle_counts`, already saved as `stock`. Pickups update the sign without disturbing crate animations. Shipping and restoration update the sign and the starter crate. The upgraded dock counts arm releases separately. CrateInspect leaves loose bottles clickable. |
+| `OrchardOrder.gd`, `OrderPicker.gd`, `OrderScroll.gd` | Offers and progress use the inventory's bottle artwork. `OrchardOrder.ship` checks and deducts shared stock. Game handles regular sales. `assembly/SpecialOrders.gd` maintains the request counter, requirements and queue. `WorkshopProgress.claim_part` spends bottles and advances the queue before the reward triggers a save. |
 | `Pig.gd`, `Hedgehog.gd`, `Fox.gd` | Visitor behavior. Game schedules visits and handles squirrels. Pigsty and FoxDen own home rewards. FoxRig and AnimalAnimationMesh handle animation. |
 
 ## Crew and workshop
@@ -34,15 +36,29 @@ The [experimental V2 visual](ROBOT_V2.md) has an isolated playground. In a debug
 
 `FruitHopper.gd` tracks shared storage and reservations by crew ID. Free space equals capacity minus stored fruit and reservations. At pickup, `accept_pickup` converts one reserved slot directly into stock of the same variety. Cancelling a target releases unused slots. When space becomes available, `space_opened` wakes waiting helpers.
 
-`GatherTask` and `PickingTask` revalidate targets after reaching. Rivet passes the hopper's reserved pickup callback to `Fruit._get_collected`. Manual clicks use the tree's original callback. Only a successful collection removes the fruit. The one-shot transfer timer sleeps when empty or blocked. Pickups, rack changes, upgrades and special requests recheck the outlets. Both paths reuse `Game._route_fruit` and `_best_barrel`. The hopper debits stock only on success. Level four rechecks availability between its two transfers.
+`GatherTask` and `PickingTask` revalidate targets after reaching. Rivet passes the hopper's reserved pickup callback to `Fruit._get_collected`. Manual clicks use the tree's original callback. Only a successful collection removes the fruit. The one-shot transfer timer sleeps when empty or blocked. Pickups, rack changes and upgrades recheck the outlets. Both paths reuse `Game._route_fruit` and `_best_barrel`. The hopper debits stock only on success. Level four rechecks availability between its two transfers.
 
 The hopper owns **Follow orders**. When enabled, each outlet asks `Game._order_priorities` for remaining demand at transfer time. The panel uses the same list. The hopper skips unavailable options and falls back to its rotation cursor. Changing priority leaves the transfer timer and robot reservations intact.
 
 Tune the four entries in `capacities`, `rates` and `costs` on FruitHopper. Rates are total fruit per second across all lanes. `FruitHopperPanel.gd` uses the crew theme and the shared game purchase callback. `FruitHopperArtwork.gd` listens to station signals and animates the machinery separately from inventory.
 
+### Packing line
+
+For comparison, turn off **Packing Arm** on Still in `Game.tscn` before starting the game. Both paths use the saved conveyor purchase. The station scene alone defaults to the original path.
+
+The ready queue holds slot IDs until collection. A batch's `quantity` includes all uncredited bottles. Its transient `sent` count covers bottles at the pickup stop and in the arm. The nozzle takes the earliest batch with `sent < quantity`. A tank transfer moves the entire batch and remaps its queue entry and active slot together.
+
+The belt advances one bottle to the stop and emits `indexed`, releasing the nozzle. The gripper takes the bottle at its mouth marker and clears the stop during the lift. Releasing it increments `PackingDock.packed` and emits `Bottle.collected`, which debits the queue head and credits Game's shared stock. The front board masks the glass until the bottle node is freed. Shipping and loose pickups leave the dock alone.
+
+At capacity the dock blocks the next grip. A temporary forklift approaches, reparents the same crate to its carriage and lifts it. Arrival time is independent of camera position. Once the load clears the dock, the replacement crate settles and emits `available` so the arm can resume. The truck frees itself and its load outside the viewport. It never joins the crew or owns stock.
+
+The station save stores outstanding batches in delivery order and the dock count as `packed`. An in-flight head resumes at the nozzle. Later uncredited bottles refill in sequence. Older saves without the counter start with an empty dock and preserve their stock. A full counter restarts pickup without crediting inventory. Once the replacement arrives, the departing truck is cosmetic and is omitted on reload.
+
 ## Persistence
 
-`assembly/WorkshopProgress.gd` owns the single `user://workshop.cfg` ConfigFile, currently version 5. It writes a temporary file then renames it. LegacyRobots migrates older identities and equipment. `OrchardSave.gd` captures durable world data, jobs, gear, orders and camera state. Transient visitors and animation frames are not replayed exactly.
+`assembly/WorkshopProgress.gd` owns the single `user://workshop.cfg` ConfigFile, currently version 6. It writes a temporary file then renames it. LegacyRobots migrates older identities and equipment. `OrchardSave.gd` captures durable world data, jobs, gear, orders and camera state. Transient visitors and animation frames are not replayed exactly.
+
+Version 6 stores special requests in bottles. On loading versions 1–5, `SpecialOrders.restore` subtracts fruit already delivered and rounds each remaining variety up to whole bottles at five fruit per bottle. A completed request stays claimable for zero bottles. The delivery counter and queued requests survive. The old collection toggle and alternating fruit routing flag are obsolete. All spendable bottles remain in `stock`.
 
 Versions 1 through 4 default to a free empty hopper. Version 5 stores the level, fruit counts, rotation index and remaining transfer time in `hopper`. The tree credits any detached fruit still in a claw or bucket to the saved stock exactly once and omits it from the saved tree. Unused reservations are discarded. Loading an older version 5 save adds any `cargo` to stock, even if its helper is gone. New saves keep that field empty for compatibility.
 
@@ -58,8 +74,10 @@ Use the [development commands](DEVELOPMENT.md#local-commands) with the correspon
 
 | Area | Tests |
 | --- | --- |
-| Startup, saves, crew, orders | StartupTest, OrchardTest |
-| Workshop, equipment, migration | WorkshopTest, RobotGearTest, ModularRivetTest |
+| Startup, saves, crew, shared order stock and reward deductions | StartupTest, OrchardTest |
+| Bottle inventory, crate and keyboard input, order deductions and saved surplus | BottleInventoryTest |
+| Conveyor purchase, blocked line, gripper pause, tank transfer, legacy and partial saves, full crate dispatch, shipping during pickup, camera tracking, offscreen removal and original conveyor | PackingTest |
+| Workshop, fruit request migration, equipment and legacy robots | WorkshopTest, RobotGearTest, ModularRivetTest |
 | Skin and drive selection, Bee flight and landing, locked upgrades, crew portraits, save fallback and tool swaps during harvest | RobotSkinTest |
 | Right arm, bucket, engine and tracks slot conflicts | `--gut` · [test_robot_gear.gd](../tests/unit/test_robot_gear.gd) |
 | Poses, offscreen animation and bursts | RobotSwivelTest, ExperimentalEngineTest |

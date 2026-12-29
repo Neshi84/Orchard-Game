@@ -13,7 +13,7 @@ var inventory := Inventory.new()
 var assembly := Assembly.new(inventory)
 var special := Special.new()
 const SAVE_PATH := "user://workshop.cfg"
-const VERSIONS := [1, 2, 3, 4, 5]
+const VERSIONS := [1, 2, 3, 4, 5, 6]
 var path := SAVE_PATH
 var orchard: Dictionary = {}
 var legacy_gear: Dictionary = {}
@@ -49,13 +49,14 @@ func collection_progress(model: String) -> String:
 func has_reward() -> bool:
 	return not Rewards.pool_for(inventory, blueprint).is_empty()
 
-func claim_part() -> String:
-	if not special.finished():
+func claim_part(stock: Dictionary[StringName, int]) -> String:
+	if not special.pending:
 		return ""
 	var id := Rewards.draw(inventory, blueprint)
-	if id == "":
+	if id == "" or not special.pending.ship(stock):
 		return ""
-	# Clear before receive emits changed, so one save commits both changes.
+	# Debit and advance before receive emits changed, so the reward, stock
+	# and next request are committed in the same save.
 	special.clear()
 	inventory.receive(id)
 	return id
@@ -66,7 +67,7 @@ func save() -> bool:
 	if not writable:
 		return false
 	var data := ConfigFile.new()
-	data.set_value("workshop", "version", 5)
+	data.set_value("workshop", "version", 6)
 	if capture.is_valid():
 		orchard = capture.call()
 	if orchard.is_empty() and not legacy_gear.is_empty():
@@ -129,7 +130,7 @@ static func can_continue(file: String = SAVE_PATH) -> bool:
 		return data.has_section_key("workshop", "parts") or data.has_section_key("workshop", "built")
 	if data.get_value("workshop", "version") >= 5 and not _valid_hopper(world.get("hopper")):
 		return false
-	if not world.has_all(["gold","stock","deliveries","stars","rare","share","order","offers",
+	if not world.has_all(["gold","stock","deliveries","stars","rare","order","offers",
 			"trees","sty","guaranteed","bags","platforms","barrels","station","pip","follow",
 			"jobs","helpers","lanterns","stash","prizes","trips","pickups","camera"]):
 		return false
@@ -179,7 +180,7 @@ func restore() -> void:
 	var selected: String = data.get_value("workshop", "blueprint", "")
 	blueprint = selected if Catalog.MODELS.has(selected) else "rivet"
 	restored_frame = data.get_value("workshop", "restored_frame", "")
-	special.restore(data.get_value("workshop", "special", {}))
+	special.restore(data.get_value("workshop", "special", {}), data.get_value("workshop", "version") < 6)
 	var built: Dictionary = data.get_value("workshop", "built", {})
 	for model in Catalog.MODELS:
 		assembly.built[model] = maxi(0, built.get(model, 0))
