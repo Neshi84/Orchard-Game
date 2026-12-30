@@ -216,6 +216,7 @@ func _draw() -> void:
 
 func _ask_sale(tree: Node2D) -> void:
 	if not game.tree_sale_error(tree).is_empty():
+		game.feedback.play(&"blocked")
 		return
 	sale_target = tree
 	camera.process_mode = PROCESS_MODE_INHERIT

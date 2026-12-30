@@ -7,8 +7,12 @@ uniform vec4 gold_label_ellipse = vec4(0.5, 0.5, 1.0, 1.0);
 uniform vec2 fill_range = vec2(0.94, 0.34);
 uniform float cork_cutoff = 0.154;
 uniform float cork_seat : hint_range(0.0, 1.0) = 1.0;
+uniform float feed_visible : hint_range(0.0, 1.0) = 1.0;
 
 void fragment() {
+	if (UV.y > feed_visible) {
+		discard;
+	}
 	vec4 glass = COLOR;
 	float glass_hue = purple_glass ? min(glass.r, glass.b) - glass.g : glass.g - max(glass.r, glass.b);
 	if (gold_glass) {

@@ -3,6 +3,10 @@ extends Node2D
 signal started_distilling
 signal finished_distilling(bottle_count)
 signal bottle_collected(fruit_kind: StringName)
+signal filling(duration: float, elapsed: float)
+signal filled
+signal heating_changed(active: bool)
+signal arm_installed(arm: Node2D, dock: Node2D)
 
 enum State { IDLE, DISTILLING, WAITING_FOR_PICKUP, CONVEYING }
 
@@ -12,6 +16,7 @@ const CONVEYOR_COST := 5
 const TANK_COSTS := [10, 20, 35]
 const SLOTS_PER_LEVEL := 2
 const CopperWorkshop = preload("res://scripts/CopperWorkshop.gd")
+const BottlingStation = preload("res://scripts/BottlingStation.gd")
 
 @export var bottle_scene: PackedScene
 @export var plum_bottle_scene: PackedScene
@@ -37,23 +42,21 @@ var _active_slot := -1
 var _batch_fruit_kind: StringName
 var _full_bottle: Area2D
 var _timers := {}
-var _fill_motion: Tween
 var _upgrade_button: Button
 var _conveyor_button: Button
 var _tank_button: Button
 
 @onready var artwork: CopperWorkshop = $Artwork
 @onready var furnace_fire: AnimatedSprite2D = $FurnaceFire
-@onready var bottle_spawn_point: Marker2D = $BottleSpawnPoint
+@onready var bottler: BottlingStation = $BottlingStation
+@onready var bottle_spawn_point: Marker2D = bottler.spawn
 @onready var conveyor: Node2D = $Conveyor
-@onready var stream: ColorRect = $PourStream
-@onready var pour_sound: AudioStreamPlayer = $PourSound
-@onready var bottle_pickup_sound: AudioStreamPlayer = $BottlePickupSound
 @onready var steam_jets: Array[CPUParticles2D] = [
 	$Artwork/LidMount/BoilerJointSteam, $Artwork/TankMount/CondenserJointSteam
 ]
 
 func _ready() -> void:
+	bottler.started.connect(filling.emit)
 	_build_upgrade_controls()
 	_update_boilers()
 
@@ -65,11 +68,11 @@ func _build_upgrade_controls() -> void:
 	_upgrade_button.pressed.connect(add_boiler)
 	_tank_button = _make_upgrade_button(184)
 	add_child(_tank_button)
-	_tank_button.position = Vector2(147, -102)
+	_tank_button.position = Vector2(240, -102)
 	_tank_button.pressed.connect(upgrade_tank)
 	_conveyor_button = _make_upgrade_button(184)
 	add_child(_conveyor_button)
-	_conveyor_button.position = Vector2(147, -38)
+	_conveyor_button.position = Vector2(240, -38)
 	_conveyor_button.text = "Conveyor %d" % CONVEYOR_COST
 	_conveyor_button.tooltip_text = "Fit a conveyor to carry full bottles to the crate"
 	if packing_arm:
@@ -141,6 +144,8 @@ func _enable_conveyor(packed := 0) -> void:
 		bottle_crate.install_dock(packed)
 		conveyor.install_arm(bottle_crate.dock)
 		conveyor.indexed.connect(_on_indexed)
+		conveyor.blocked_changed.connect(bottler.set_blocked)
+		arm_installed.emit(conveyor.arm, bottle_crate.dock)
 	else:
 		bottle_crate.show_clockwork_crate()
 	_convey_waiting_bottle()
@@ -148,6 +153,7 @@ func _enable_conveyor(packed := 0) -> void:
 
 func _convey_waiting_bottle() -> void:
 	if conveyor_installed and state == State.WAITING_FOR_PICKUP:
+		bottler.set_waiting(false)
 		state = State.CONVEYING
 		conveyor.carry(_full_bottle)
 
@@ -181,6 +187,8 @@ func start_distilling(fruit_amount: int, fruit_kind: StringName = &"apple") -> b
 		state = State.DISTILLING
 	_update_boilers()
 	_distill_batch(slot)
+	if _timers.size() == 1:
+		heating_changed.emit(true)
 	started_distilling.emit()
 	return true
 
@@ -194,6 +202,8 @@ func _distill_batch(slot: int, remaining := -1.0) -> void:
 	_timers[slot] = get_tree().create_timer(maxf(delay, 0.001), false)
 	await _timers[slot].timeout
 	_timers.erase(slot)
+	if _timers.is_empty():
+		heating_changed.emit(false)
 	_slots[slot]["ready"] = true
 	_bottling_queue.append(slot)
 	_store_ready_batches()
@@ -236,30 +246,20 @@ func _start_next_batch(elapsed := 0.0) -> void:
 
 func _fill_next_bottle(scene: PackedScene, elapsed: float) -> void:
 	state = State.DISTILLING
-	var bottle = scene.instantiate()
-	bottle.crate = bottle_crate
-	bottle_spawn_point.add_child(bottle)
-	bottle.position.y = -bottle.foot_offset()
-	bottle.collected.connect(_on_bottle_collected, CONNECT_ONE_SHOT)
-	stream.offset_bottom = to_local(bottle.mouth.global_position).y
-	stream.show()
-	pour_sound.play()
+	var duration := maxf(bottle_fill_time, 0.001)
 	steam_jets[1].show()
 	steam_jets[1].restart()
 	_update_boilers()
-	var fill := create_tween()
-	_fill_motion = fill
-	fill.tween_method(bottle.set_fill_level, 0.0, 1.0, maxf(bottle_fill_time, 0.001))
-	if elapsed > 0:
-		fill.custom_step(minf(elapsed, maxf(0.0, bottle_fill_time - 0.001)))
-	await fill.finished
-	_fill_motion = null
-	stream.hide()
-	pour_sound.stop()
+	var bottle = await bottler.fill_bottle(scene, bottle_crate, duration, elapsed)
+	bottle.collected.connect(_on_bottle_collected, CONNECT_ONE_SHOT)
+	filled.emit()
 	steam_jets[1].emitting = false
 	steam_jets[1].hide()
 	state = State.WAITING_FOR_PICKUP
 	_full_bottle = bottle
+	if not conveyor_installed or not packing_arm:
+		bottle.sprite.material.set_shader_parameter("cork_seat", 1.0)
+	bottler.set_waiting(not conveyor_installed)
 	bottle.mark_full()
 	_convey_waiting_bottle()
 	_update_boilers()
@@ -336,7 +336,6 @@ func take_full_bottle(carrier: Node2D) -> Area2D:
 
 func _on_bottle_collected() -> void:
 	var fruit_kind: StringName = _slots[_bottling_queue[0]].fruit
-	bottle_pickup_sound.play()
 	_advance_batch()
 	bottle_collected.emit(fruit_kind)
 
@@ -347,6 +346,7 @@ func _advance_batch() -> void:
 		batch.sent -= 1
 	else:
 		# Manual pickup, fox theft or the original single-bottle conveyor.
+		bottler.set_waiting(false)
 		_full_bottle = null
 		_active_slot = -1
 	batch.quantity -= 1
@@ -380,8 +380,8 @@ func snapshot() -> Dictionary:
 	var elapsed := 0.0
 	if not queue.is_empty():
 		elapsed = bottle_fill_time
-		if _fill_motion and _slots[queue[0]].sent == 0:
-			elapsed = _fill_motion.get_total_elapsed_time()
+		if bottler.motion and _slots[queue[0]].sent == 0:
+			elapsed = bottler.motion.get_total_elapsed_time()
 	return {"levels": boiler_count, "tank": tank_level, "belt": conveyor_installed, "batches": batches,
 		"queue": queue, "elapsed": elapsed,
 		"packed": bottle_crate.dock.packed if conveyor_installed and packing_arm else 0}

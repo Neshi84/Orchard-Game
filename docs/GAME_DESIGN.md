@@ -4,7 +4,9 @@ Current gameplay in the working tree. See [Roadmap](ROADMAP.md) for work that is
 
 ## Playing the orchard
 
-The studio splash leads to Continue, New Game and a placeholder Settings panel. A fresh orchard has zero gold, three mature trees (apple, plum, pear), two Rivets, Pip and three barrels. Choose an order, gather fruit, collect finished bottles and ship the requested stock. Spend gold on planting, equipment and robot tools. Regular deliveries also unlock workshop requests.
+The studio splash leads to Continue, New Game and Settings. Settings and the pause menu's Sound button share [audio controls](AUDIO_DESIGN.md) for overall volume, orchard ambience, robots, machinery and menus. Sound preferences carry across new games.
+
+A fresh orchard has zero gold, three mature trees (apple, plum, pear), two Rivets, Pip and three barrels. Choose an order, gather fruit, collect finished bottles and ship the requested stock. Spend gold on planting, equipment and robot tools. Regular deliveries also unlock workshop requests.
 
 The camera spans three fixed screen widths. Pan with A/D, arrow keys or middle drag. F toggles following. The middle holds the starting orchard and equipment. Trees can expand into available space on either side. Crew zones filter work by tree position.
 
@@ -41,11 +43,11 @@ The lamp flashes blue after a pickup, turns amber when waiting for barrels and r
 
 Click **Inventory** beside the gold counter, click the wooden crate, press **I** or choose **View bottles** on a special order. The sign shows the number of bottles in stock, abbreviated to **999+** above 999. The menu pauses the orchard and shows the exact total, counts for apple, plum and pear, and how many more bottles you need to fill both orders. Press **I**, **Escape** or **Done** to return.
 
-Click a full bottle to collect it by hand. The starter crate displays up to three bottles. Recovered bottles also go into inventory. Shipping removes only the requested quantities.
+The cooler feeds the orange bottling press through a short pipe. The press is included from the start. A green lamp and moving needle mark a fill. When the lamp turns blue, click the full bottle to collect it by hand. The starter crate displays up to three bottles. Recovered bottles also go into inventory. Shipping removes only the requested quantities.
 
 ### Packing arm and forklift
 
-Buy **Conveyor** for 5 gold to fit the belt and packing arm together. If a bottle is already waiting, it goes first. The belt stops for pickup and the next bottle can fill while the arm works. The shoulder light is dim at rest, gold while working and orange when a bottle is waiting for space. The line resumes automatically.
+Buy **Conveyor** for 5 gold to fit the belt and packing arm together. If a bottle is already waiting, it goes first. The cork seats as the bottle leaves the press. The belt stops for pickup and the next bottle can fill while the arm works. The shoulder light is dim at rest and gold while working. Orange lights mark a wait for space. The line resumes automatically.
 
 Each bottle enters inventory when the claw releases it. A counter on the wooden crate shows how many bottles the arm has packed. At **12/12** the counter turns green and a blue forklift drives in, lifts the crate and reverses away. The next bottle can wait at the end of the belt. Packing resumes as soon as the replacement crate is in place.
 

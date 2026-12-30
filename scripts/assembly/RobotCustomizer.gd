@@ -119,6 +119,7 @@ func _make_skins(bench) -> void:
 
 func _choose_skin(key: String) -> void:
 	if crew.gear.set_skin(selected, key):
+		crew.game.feedback.play(&"fit")
 		crew.game.request_save()
 		_refresh()
 
@@ -146,6 +147,7 @@ func _make_heads(bench) -> void:
 
 func _choose_head(style: String) -> void:
 	if crew.gear.set_head(selected, style):
+		crew.game.feedback.play(&"fit")
 		crew.game.request_save()
 		_refresh()
 
@@ -175,6 +177,7 @@ func _make_drive_styles(bench, row: Panel, tracks: GearArt) -> void:
 
 func _choose_drive(style: String) -> void:
 	if crew.gear.set_drive_style(selected, style):
+		crew.game.feedback.play(&"fit")
 		crew.game.request_save()
 		_refresh()
 	if drive_buttons[style].is_hovered() and "tracks" not in crew.gear.profile(selected).parts:
@@ -263,11 +266,13 @@ func _flush_rename() -> void:
 
 func _paint(paint: String) -> void:
 	if crew.gear.set_paint(selected, paint):
+		crew.game.feedback.play(&"fit")
 		crew.game.request_save()
 		_refresh()
 
 func _toggle(part: String) -> void:
 	if crew.gear.toggle(crew.game, selected, part):
+		crew.game.feedback.play(&"fit")
 		_refresh()
 		var pop := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		var start := Vector2.ONE * (PORTRAIT_SCALE - 0.12)

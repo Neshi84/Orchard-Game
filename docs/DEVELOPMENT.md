@@ -16,7 +16,7 @@ The 27 December 2026 audit covered the working tree at `2da32ef`, including pend
 | 1 · Godot CLI and [test runner](../tools/check.py) | Repeatable startup, focused and full checks with timeout and log checks | Low. Keep the test naming and completion convention. Recheck the version guard at engine upgrades. |
 | 1 · [Contributor guide](../AGENTS.md) and six focused skills | Load the relevant workflow on demand | Low. Update ownership paths when moving code. |
 | 2 · [Orchard probe](../tools/OrchardProbe.gd) | Reproduce small, expanded and crowded scenes without hand-editing saves | Medium. It uses internal scene methods. Recheck fixtures after changing world placement, kits or startup. |
-| 2 · [Python asset checks](../tools/assets.py) and existing [wheel baker](../tools/BakeClockwork.gd) | Detect sheet drift, map uniform frames and preserve the original lighting | Low. Maintain four sheet contracts and visually review rebakes. |
+| 2 · [Python asset checks](../tools/assets.py) and existing [wheel baker](../tools/BakeClockwork.gd) | Detect sheet drift, map uniform frames and preserve the original lighting | Low. Maintain five sheet contracts and visually review rebakes. |
 | 2 · EditorConfig and Git attributes | Match existing indentation and protect binary assets from text conversion | Low. Classify new source formats as they appear. |
 | 2 · [GUT 9.7.1](https://github.com/bitwes/Gut#version-links) | Fast, isolated equipment tests with assertion-level diagnostics | Medium. Review the addon version and archive checksum at each upgrade. |
 | 2 · [gdtoolkit 4.8.0](https://pypi.org/project/gdtoolkit/4.8.0/) | Review touched scripts without rewriting them | Low. Check parser compatibility and the pinned regex wheel when upgrading Python. |
@@ -87,7 +87,7 @@ $log = Join-Path $env:TEMP "orchard-probe-$PID.log"
 
 ## Assets and Git
 
-Run `tools/assets.py` to check PNG header integrity, robot sheet sizes and RGBA encoding, and the source paths in image and audio sidecars. To print uniform frame rectangles as CSV, use `& $python tools/assets.py --grid assets/clockwork_wheel.png 16 21`. This maps 336 cells of 128 × 64 pixels. The dome sheet uses painted regions and explicit pivots instead. Inspect transparency and seams in a rendered scene. See [art and baking](ART_STYLE.md#sprite-and-rig-conventions) before replacing a sheet.
+Run `tools/assets.py` to check PNG header integrity, robot and bottling sheet sizes and RGBA encoding, and the source paths in image and audio sidecars. To print uniform frame rectangles as CSV, use `& $python tools/assets.py --grid assets/clockwork_wheel.png 16 21`. This maps 336 cells of 128 × 64 pixels. The dome sheet uses painted regions and explicit pivots instead. Inspect transparency and seams in a rendered scene. See [art and baking](ART_STYLE.md#sprite-and-rig-conventions) before replacing a sheet.
 
 Track sources alongside generated `.import` and `.uid` files. Keep `.godot/`, temporary captures and benchmarks out of commits. SVG and sidecars stay text. PNG, JPEG and WAV use binary attributes. Review `git status --short`, including untracked files, and run `git diff --check`. There is no need to renormalize existing history or change global Git settings.
 

@@ -56,6 +56,7 @@ func _run() -> void:
 	ok = ok and await _test_debug_pip(path)
 	game.queue_free()
 	await process_frame
+	OS.delay_msec(100)
 	DirAccess.remove_absolute(path)
 	if ok:
 		print("Barrel routing, hopper priorities and Pip handoff tests passed")

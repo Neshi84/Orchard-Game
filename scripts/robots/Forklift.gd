@@ -3,6 +3,7 @@ extends Node2D
 ## Local origin is the centre of the forks at dock height. This visitor has
 ## no crew slot or inventory. The load is the actual crate from the dock.
 signal dock_clear
+signal engaged
 
 const SHEET := preload("res://assets/forklift.png")
 const SHADOW := preload("res://assets/ground_shadow.tres")
@@ -40,6 +41,7 @@ func collect(crate: Node2D) -> void:
 	var brake := trip.tween_method(_roll, brake_x, 0.0, BRAKE_TIME)
 	brake.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	trip.tween_callback(crate.reparent.bind(carriage))
+	trip.tween_callback(engaged.emit)
 	trip.tween_interval(0.12)
 	trip.tween_method(_lift, 0.0, 1.0, 0.56).set_trans(Tween.TRANS_SINE)
 	trip.tween_interval(0.16)

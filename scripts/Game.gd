@@ -65,6 +65,8 @@ var _stills: Array = []
 var current_order: Order
 var workshop := Progress.new()
 var fresh_start := false
+var audio := preload("res://scripts/audio/WorkshopMix.gd").new()
+var feedback := preload("res://scripts/audio/InterfaceAudio.gd").new()
 var preview_robot_v2 := OS.is_debug_build() and "--robot-v2" in OS.get_cmdline_user_args()
 var bench := Bench.new()
 var _helpers: Array[Node2D] = []
@@ -92,6 +94,10 @@ var gold := 0:
 				station.set_available_coins(gold)
 
 func _ready() -> void:
+	if workshop.path != Progress.SAVE_PATH:
+		feedback.path = ""
+	add_child(feedback)
+	add_child(audio)
 	if not fresh_start:
 		workshop.restore()
 	crew.game = self
@@ -125,6 +131,14 @@ func _ready() -> void:
 	still.purchase_upgrade = _purchase_upgrade
 	still.set_available_coins(gold)
 	still.bottle_collected.connect(_on_bottle_collected)
+	audio.bind_world(self)
+	feedback.watch(inventory_panel, &"inventory")
+	for panel in [hopper_panel, crew_panel, bench, $UI/PauseMenu]:
+		feedback.watch(panel)
+	$UI/PauseMenu.feedback = feedback
+	workshop.assembly.completed.connect(feedback.play.bind(&"unlock").unbind(1))
+	workshop.inventory.part_moved.connect(feedback.play.bind(&"fit"))
+	hopper.follow_changed.connect(feedback.play.bind(&"press"))
 	order_scroll.action.pressed.connect(_ship_order)
 	order_scroll.option.pressed.connect(hopper_panel.open)
 	special_scroll.name = "WorkshopRequest"
@@ -199,7 +213,7 @@ func _draw() -> void:
 	_shadow(fox_den.position - Vector2(0, 16), 191)
 	_shadow(pip.position + Vector2(0, 198), 31)
 	_shadow(still.position + Vector2(-116, 132), 117)
-	_shadow(still.position + Vector2(98, 132), 127)
+	_shadow(still.position + Vector2(145, 132), 166)
 	_shadow(bottle_crate.position + Vector2(0, 32), 73)
 
 func _shadow(foot: Vector2, radius: float) -> void:
@@ -208,6 +222,7 @@ func _shadow(foot: Vector2, radius: float) -> void:
 
 func _register_helper(robot: Node2D, model: String) -> void:
 	_helpers.append(robot)
+	audio.watch_robot(robot)
 	crew.register(robot, model)
 	robot.get_node("FruitPicker").manage = crew_panel.open.bind(robot)
 	robot.find_fruit = _find_robot_fruit.bind(robot)
@@ -267,6 +282,7 @@ func _setup_world_navigation() -> void:
 	var shop := SaplingShop.new()
 	$UI.add_child(shop)
 	shop.setup(self, controls, _camera)
+	feedback.watch(shop)
 	if OS.is_debug_build():
 		var debug := preload("res://scripts/DebugDialog.gd").new()
 		$UI.add_child(debug)
@@ -328,12 +344,14 @@ func planting_error(x: float, sunburst := false) -> String:
 
 func plant_tree(kind: StringName, x: float, sunburst := false) -> bool:
 	if not varieties.has(kind) or (sunburst and kind != &"apple") or not planting_error(x, sunburst).is_empty():
+		feedback.play(&"blocked")
 		return false
 	if sunburst:
 		rare_saplings -= 1
 	else:
 		gold -= sapling_cost
 	_add_tree(kind, x, sunburst, kind)
+	feedback.play(&"buy")
 	request_save()
 	return true
 
@@ -359,6 +377,7 @@ func sell_tree(tree: Node2D) -> bool:
 			robot._last_tree = null
 	tree.queue_free()
 	gold += tree_sale_price
+	feedback.play(&"buy")
 	crew.refresh()
 	return true
 
@@ -386,6 +405,7 @@ func _connect_barrel(barrel: Area2D) -> void:
 	barrel.accept_batch = still.start_distilling
 	pip.watch(barrel)
 	barrel.emptied.connect(hopper.refresh.unbind(1))
+	barrel.emptied.connect(func(_amount): audio.play(&"lid", barrel.rim_point.global_position))
 
 func _update_barrel_shop() -> void:
 	var needs_platform := _needs_platform()
@@ -600,8 +620,10 @@ func _route_fruit(fruit_kind: StringName, fruit_texture: Texture2D, from_hopper 
 		return false
 	if from_hopper:
 		hopper.barrel_delivery.emit(fruit_kind, barrel.rim_point.global_position)
-	elif hopper.stored:
-		hopper.refresh()
+	else:
+		audio.play(&"wood", barrel.rim_point.global_position)
+		if hopper.stored:
+			hopper.refresh()
 	return true
 
 func _can_robot_collect(fruit: Node2D, helper: Node2D) -> bool:
@@ -651,11 +673,15 @@ func _find_robot_fruit(from_position: Vector2, helper: Node2D) -> Node2D:
 	return nearest
 
 func _on_bottle_collected(fruit_kind: StringName) -> void:
+	var waiting: bool = current_order != null and order_scroll.action.disabled
+	var special_waiting: bool = workshop.special.pending != null and special_scroll.action.disabled
 	bottle_counts[fruit_kind] += 1
 	inventory_panel.update_total()
 	if current_order:
 		order_scroll.update_stock(bottle_counts)
 	_update_special()
+	if (waiting and not order_scroll.action.disabled) or (special_waiting and not special_scroll.action.disabled):
+		feedback.play(&"notice")
 	request_save()
 
 func _stock_display() -> void:
@@ -682,6 +708,7 @@ func _accept_order(order: Order) -> void:
 	if current_order or order.special or order not in offers:
 		return
 	current_order = order
+	feedback.play(&"press")
 	offers.clear()
 	order_scroll.display(order, bottle_counts, inventory_panel.bottle_textures)
 	crew.refresh()
@@ -724,6 +751,7 @@ func _after_bench() -> void:
 func _ship_special() -> void:
 	var order := workshop.special.pending
 	if not order or order.packed(bottle_counts) != order.quantity:
+		feedback.play(&"blocked")
 		return
 	if workshop.can_restore_frame():
 		bench.open(true)
@@ -742,11 +770,13 @@ func _ship_special() -> void:
 		order_scroll.update_stock(bottle_counts)
 	crew.refresh()
 	bench.announce(part)
+	feedback.play(&"reward")
 	if special_scroll.rolled != was_rolled:
 		request_save()
 
 func _ship_order() -> void:
 	if not current_order or not current_order.ship(bottle_counts):
+		feedback.play(&"blocked")
 		return
 	var shipped := current_order
 	current_order = null
@@ -767,10 +797,13 @@ func _ship_order() -> void:
 	elif previous:
 		_update_special()
 	_present_orders(shipped)
+	feedback.play(&"unlock" if not previous and workshop.special.pending else &"ship")
 	request_save()
 
 func _purchase_upgrade(cost: int) -> bool:
 	if gold < cost:
+		feedback.play(&"blocked")
 		return false
 	gold -= cost
+	feedback.play(&"buy")
 	return true

@@ -35,6 +35,7 @@ func _run() -> void:
 	var success: bool = await _test_visit(game)
 	game.queue_free()
 	await process_frame
+	OS.delay_msec(100)
 	if success:
 		print("Pig and fertilizer tests passed")
 	quit(0 if success else 1)

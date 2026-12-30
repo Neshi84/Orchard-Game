@@ -21,6 +21,7 @@ func _run() -> void:
 	if is_instance_valid(game):
 		game.queue_free()
 	await process_frame
+	OS.delay_msec(100)
 	DirAccess.remove_absolute(path)
 	if passed:
 		print("Bottle inventory, focus, shipping and saved surplus passed")

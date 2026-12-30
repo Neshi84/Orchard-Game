@@ -11,6 +11,7 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 # Source pixel coordinates are embedded in the rig and its animation clips.
 SHEETS = {
+    "bottling_station.png": (1536, 1024),
     "rivet.png": (1920, 819),
     "robot_helper_kettle.png": (1312, 1199),
     "robot_domes.png": (1536, 1024),
@@ -58,7 +59,7 @@ def check():
         expected = f'source_file="res://{path.relative_to(ROOT).as_posix()}"'
         if expected not in sidecar.read_text(encoding="utf-8").splitlines():
             raise ValueError(f"{sidecar}: source_file does not match. Reimport with Godot.")
-    print(f"Checked {len(pngs)} PNG headers, {len(SHEETS)} robot sheets and {len(imports)} import paths.")
+    print(f"Checked {len(pngs)} PNG headers, {len(SHEETS)} sprite sheets and {len(imports)} import paths.")
 
 
 if __name__ == "__main__":

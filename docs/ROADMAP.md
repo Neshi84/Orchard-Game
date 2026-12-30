@@ -5,8 +5,8 @@ Check Git before starting a new session. The [game design](GAME_DESIGN.md) descr
 ## Implemented
 
 - Bounded panoramic world, camera controls, planting and selling, animal homes, fertilizer, den finds and order-driven progression.
-- Expandable racks, coordinated Pip deliveries, segment ports, tank storage and conveyor upgrades.
-- Fixed packing arm and 12-bottle crates with automated forklift pickup. Turn off the Still override in `Game.tscn` to compare with the original conveyor.
+- Expandable racks, coordinated Pip deliveries, segment ports, tank storage and a dedicated bottling press.
+- Modular conveyor, fixed packing arm and 12-bottle crates with automated forklift pickup. Turn off the Still override in `Game.tscn` to compare with the longer direct-drop belt.
 - Modular Rivet, assembly rewards, customization, crew assignments, legacy migrations, animated head variants and rendering optimizations.
 - Workshop spacing and close controls, pause/save, debug actions and standalone regression tests.
 - Studio splash, animated orchard menu, save checks, fresh-start confirmation and StartupTest.
@@ -14,7 +14,7 @@ Check Git before starting a new session. The [game design](GAME_DESIGN.md) descr
 ## Deferred or proposed
 
 - Fox taming was explicitly deferred. Current fox encounters and den rewards do not implement taming.
-- Settings currently has a heading and Back. Audio, graphics and gameplay controls are possible future sections, with no selected settings yet.
+- Settings includes [sound levels and mute](AUDIO_DESIGN.md). Graphics and gameplay controls remain possible future sections.
 - A custom illustrated game title was suggested. The menu currently uses the project name. Additional attachments have no agreed specification.
 
 ## Known gaps and open questions

@@ -58,7 +58,11 @@ func _run() -> void:
 	path = temp.get_path_absolute()
 	temp.close()
 	_start()
-	var ok: bool = await _test_pipeline()
+	var ok: bool = await _test_press()
+	game.queue_free()
+	await process_frame
+	_start()
+	ok = ok and await _test_pipeline()
 	game.queue_free()
 	await process_frame
 	_start()
@@ -82,6 +86,35 @@ func _run() -> void:
 	quit(0 if ok else 1)
 
 
+func _test_press() -> bool:
+	station.bottle_fill_time = 0.6
+	var press = station.bottler
+	assert(not belt.visible and not press.stream.visible)
+	for kind in [&"apple", &"plum", &"pear"]:
+		assert(station.start_distilling(5, kind))
+		await _frames(17)
+		assert(press.stream.visible and press.spawn.get_child_count() == 1)
+		var glass = press.spawn.get_child(0)
+		var mouth: Vector2 = glass.mouth.global_position
+		assert(press.piston.global_position.is_equal_approx(mouth + Vector2.UP * 8))
+		assert(is_equal_approx(glass.position.y, -glass.foot_offset()))
+		assert(not glass.input_pickable and game.bottle_counts[kind] == 0)
+		paused = true
+		var elapsed: float = press.motion.get_total_elapsed_time()
+		await _frames(8)
+		assert(press.motion.get_total_elapsed_time() == elapsed)
+		paused = false
+		await _frames(30)
+		assert(not press.stream.visible and press.piston.position.y == press.PARK)
+		assert(press._waiting and station._full_bottle == glass and glass.input_pickable)
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		glass._on_input_event(null, click, 0)
+		assert(not press._waiting and game.bottle_counts[kind] == 1)
+	return press.spawn.get_child_count() == 0
+
+
 func _test_pipeline() -> bool:
 	game.gold = 4
 	assert(not station.install_conveyor() and not belt.visible)
@@ -93,6 +126,10 @@ func _test_pipeline() -> bool:
 	await _frames(15)
 	var first = station._full_bottle
 	assert(first.input_pickable and station.install_conveyor())
+	assert(belt.belt.sections == 3 and belt.belt.length_px() == 168.0)
+	assert(belt.arm.global_position.x == belt.exit_point.global_position.x)
+	assert(belt.exit_point.global_position.x < game.bottle_crate.dock.opening().x - 80.0)
+	assert(first.sprite.material.get_shader_parameter("cork_seat") == 1.0)
 	assert(not station.install_conveyor() and not first.input_pickable and game.gold == 30)
 	assert(station.take_full_bottle(game) == null)
 	var received := []
@@ -119,6 +156,7 @@ func _test_pipeline() -> bool:
 			break
 	assert(belt._stop and belt._incoming and not belt._moving and station._batch_fruit_kind == &"plum")
 	assert(belt._incoming.global_position.x == station.bottle_spawn_point.global_position.x)
+	assert(station.bottler._blocked and not station.bottler.stream.visible)
 	assert(not belt._incoming.input_pickable and not belt._stop.input_pickable)
 	assert(received.is_empty() and station.pending_units(&"plum") == 1)
 	await _reload()
@@ -142,6 +180,7 @@ func _test_pipeline() -> bool:
 	assert(dock.packed == 7 and not is_instance_valid(dock.forklift))
 	assert(station.state == station.State.IDLE and not belt.arm.busy and not dock.busy)
 	assert(belt._stop == null and belt._incoming == null)
+	assert(not station.bottler._blocked)
 	var travel: float = belt._travel
 	await _frames(30)
 	assert(belt._travel == travel and game.get_node("UI/InventoryButton/Total/Count").text == "7")
@@ -265,6 +304,7 @@ func _test_forklift() -> bool:
 func _test_original() -> bool:
 	game.gold = 5
 	assert(station.install_conveyor() and belt.arm == null)
+	assert(belt.belt.sections == 5 and belt.belt.length_px() == 232.0)
 	assert(station.start_distilling(10, &"pear"))
 	await _frames(235)
 	return game.bottle_counts.pear == 2 and station.available_slot() == 0 and not game.bottle_crate.dock

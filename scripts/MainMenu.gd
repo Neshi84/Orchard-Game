@@ -6,6 +6,7 @@ const Fade = preload("res://scenes/SceneTransition.tscn")
 const Transition = preload("res://scripts/SceneTransition.gd")
 const GAME := "res://scenes/Game.tscn"
 var save_path := Progress.SAVE_PATH
+var feedback := preload("res://scripts/audio/InterfaceAudio.gd").new()
 var resume := Choice.new("Continue")
 var fresh := Choice.new("New Game")
 var settings := Choice.new("Settings")
@@ -16,6 +17,10 @@ var _return_to: Button
 var _leaving := false
 
 func _ready() -> void:
+	if save_path != Progress.SAVE_PATH:
+		feedback.path = ""
+	add_child(feedback)
+	options.feedback = feedback
 	theme = preload("res://assets/robot_picker_theme.tres")
 	add_child(preload("res://scenes/MenuBackground.tscn").instantiate())
 	var board := TextureRect.new()
@@ -54,6 +59,7 @@ func _ready() -> void:
 	for dialog in [options, confirm]:
 		add_child(dialog)
 		dialog.hide()
+		feedback.watch(dialog)
 		dialog.back.connect(_back)
 	confirm.confirmed.connect(_start.bind(true))
 	(fresh if resume.disabled else resume).grab_focus()
@@ -93,14 +99,16 @@ func _start(new_game: bool) -> void:
 	if _leaving:
 		return
 	if not new_game and not Progress.can_continue(save_path):
+		feedback.play(&"blocked")
 		resume.disabled = true
 		fresh.grab_focus()
 		return
 	_leaving = true
+	feedback.play(&"press")
 	# Only load the orchard once the player commits to entering it.
 	var loading := Transition.request_textures([
 		"squirrel_run.png", "fox_rig.png", "fox_den.png", "hedgehog.png", "hedgehog_stump.png",
-		"pip.png", "bench_conveyor.png", "pig.png"
+		"pip.png", "bottling_station.png", "bench_conveyor.png", "pig.png"
 	])
 	var shade := ColorRect.new()
 	shade.color = Color("#0d1928")

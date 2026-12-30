@@ -3,11 +3,12 @@ extends Node2D
 ## The shoulder never travels. Only the two nested sleeves pivot and extend.
 signal cleared
 signal parked
+signal gripped(at: Vector2)
 
 const Rig = preload("res://scripts/RivetArtwork.gd")
 const Claw = preload("res://scripts/robots/PickingClaw.gd")
 const PackingDock = preload("res://scripts/PackingDock.gd")
-const SHOULDER := Vector2(172, -101)
+const SHOULDER := Vector2(-37, -101)
 const WRIST_OFFSET := Vector2(0, -20)
 
 var busy := false
@@ -18,8 +19,8 @@ var _swing := Node2D.new()
 var _lamp := Color("#b2844b")
 
 
-func setup(pickup_x: float) -> void:
-	_home = Vector2(pickup_x, -40)
+func setup() -> void:
+	_home = Vector2(0, -40)
 	add_child(_grip)
 	add_child(_swing)
 	_swing.draw.connect(_draw_swing)
@@ -49,6 +50,7 @@ func pack(bottle: Area2D, dock: PackingDock) -> void:
 	cycle.tween_method(_pose, _home, pickup, 0.22)
 	cycle.tween_method(_clamp_jaws, 0.0, 1.0, 0.13)
 	cycle.tween_callback(bottle.reparent.bind(_grip))
+	cycle.tween_callback(gripped.emit.bind(to_global(pickup)))
 	cycle.tween_method(_arc.bind(pickup, target, -103.0), 0.0, 1.0, 0.89)
 	# Clear the stop on the rising part of the arc without pausing at the top.
 	cycle.parallel().tween_callback(cleared.emit).set_delay(0.22)

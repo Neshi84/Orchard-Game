@@ -29,6 +29,10 @@ offset_right = 61.0
 offset_bottom = 1.0
 mouse_default_cursor_shape = 2
 
-[node name="Squeal" type="AudioStreamPlayer" parent="."]
+[node name="Squeal" type="AudioStreamPlayer2D" parent="."]
 stream = ExtResource("4_squeal")
-volume_db = -8.0
+volume_db = -13.0
+bus = &"Ambience"
+max_distance = 1350.0
+attenuation = 0.5
+panning_strength = 0.6

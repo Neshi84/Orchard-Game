@@ -64,7 +64,9 @@ static func restore(game, saved: Dictionary) -> void:
 	var fertilizer = game.get_node("UI/Fertilizer")
 	for data in saved.trees:
 		var tree = game.varieties[data.kind]
-		if not is_equal_approx(tree.position.x, data.x):
+		# Starter positions belong to the scene. A planted tree must be at
+		# least one planting interval away from its variety's starter.
+		if absf(tree.position.x - data.x) >= game.TREE_SPACING:
 			tree = game._add_tree(data.kind, data.x, data.rare, data.young)
 		tree.restore(data)
 		if tree.fertilizer_left > 0:

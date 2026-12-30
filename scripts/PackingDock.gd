@@ -3,6 +3,8 @@ extends Node2D
 ## Count physical placements independently of sellable stock. A full crate
 ## leaves with the truck, but nothing on the truck owns or spends inventory.
 signal available
+signal placed(full: bool)
+signal dispatched(truck: Node2D)
 
 const Forklift = preload("res://scripts/robots/Forklift.gd")
 const CAPACITY := 12
@@ -11,15 +13,10 @@ var packed := 0
 var busy := false
 var crate: Case
 var forklift: Forklift
-var _knock := AudioStreamPlayer.new()
 
 
 func setup(count: int) -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_knock.stream = preload("res://assets/audio/barrel_tumble.wav")
-	_knock.volume_db = -19.0
-	_knock.pitch_scale = 1.4
-	add_child(_knock)
 	_new_crate(clampi(count, 0, CAPACITY))
 	if packed == CAPACITY:
 		_call_forklift()
@@ -49,6 +46,7 @@ func place(bottle: Area2D) -> void:
 	settle.tween_interval(0.07)
 	settle.tween_property(crate, "position:y", 3.0, 0.07)
 	settle.tween_property(crate, "position:y", 0.0, 0.13)
+	placed.emit(packed == CAPACITY)
 	if packed == CAPACITY:
 		_call_forklift()
 	bottle.collected.emit()
@@ -60,6 +58,7 @@ func _call_forklift() -> void:
 	add_child(forklift)
 	forklift.dock_clear.connect(_exchange, CONNECT_ONE_SHOT)
 	forklift.collect(crate)
+	dispatched.emit(forklift)
 
 
 func _new_crate(count: int) -> void:
@@ -74,7 +73,6 @@ func _exchange() -> void:
 	crate.position.y = 15
 	crate.modulate.a = 0.0
 	var swap := crate.create_tween()
-	swap.tween_callback(_knock.play)
 	swap.tween_property(crate, "position:y", 0.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	swap.parallel().tween_property(crate, "modulate:a", 1.0, 0.16)
 	swap.tween_callback(_ready_for_pickup)

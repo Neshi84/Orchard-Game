@@ -28,6 +28,7 @@ func _run() -> void:
 	var ok := _test_engines() and await _test_sweep() and await _test_travel()
 	game.queue_free()
 	await process_frame
+	OS.delay_msec(100)
 	if ok:
 		print("Experimental engine, vacuum burst and burst travel tests passed")
 	quit(0 if ok else 1)

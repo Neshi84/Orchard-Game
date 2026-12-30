@@ -15,7 +15,7 @@ Use the matching `orchard-<topic>` skill in `.agents/skills/`. If native discove
 | `performance` | Profiling and measured optimization |
 | `tests` | Writing or diagnosing regression tests |
 
-Consult relevant sections of [gameplay](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [art](docs/ART_STYLE.md), [decisions](docs/DECISIONS.md) or [roadmap](docs/ROADMAP.md). Reuse rigs, themes, catalogs and save paths. Preserve saved IDs and cover migrations.
+Consult relevant sections of [gameplay](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [art](docs/ART_STYLE.md), [decisions](docs/DECISIONS.md) or [roadmap](docs/ROADMAP.md). Reuse rigs, themes, catalogs and save paths. Development saves are disposable. A breaking change may reset progress without a migration. Verify saving and loading within the current build and report any required reset.
 
 ## Verification and handoff
 

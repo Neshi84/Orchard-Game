@@ -88,8 +88,7 @@ func _draw() -> void:
 			draw_line(Vector2(x, -65 - rise), Vector2(x, 15), INK, 6, true)
 			draw_line(Vector2(x, -65 - rise), Vector2(x, 15), Color("#eb8a13"), 3, true)
 			draw_line(Vector2(x - 1, -65 - rise), Vector2(x - 1, 15), Color("#ffeb86"), 1, true)
-	draw_texture_rect_region(SHEET, Rect2(77, -72, 64, 31), Rect2(1098, 457, 136, 62))
-	draw_texture_rect_region(SHEET, Rect2(101, -41, 40, 18), Rect2(1149, 519, 85, 36))
+	draw_texture_rect_region(SHEET, Rect2(77, -69.3, 23.6, 32.5), Rect2(1098, 457, 50, 62))
 	# Reuse the lower brass ring under the dome to leave the old joint behind.
 	draw_texture_rect_region(SHEET, Rect2(-8, -128 - rise, 105, 51), Rect2(917, 345, 223, 102))
 	draw_texture_rect_region(SHEET, Rect2(-8, -87 - rise, 149, 22), Rect2(917, 613, 317, 43))

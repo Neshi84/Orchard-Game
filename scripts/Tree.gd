@@ -154,10 +154,12 @@ func restore(data: Dictionary) -> void:
 		_growth.custom_step(minf(data.growth, GROW_SECONDS - 0.001))
 	for entry in data.fruit:
 		var point: Node2D
+		var at: Vector2 = entry.at
 		if entry.point >= 0:
 			point = spawn_points[entry.point]
 			point.set_meta("occupied", true)
-		_spawn_fruit_at(entry.at, point, entry)
+			at.x += position.x - data.x
+		_spawn_fruit_at(at, point, entry)
 
 func get_fallen_fruits() -> Array:
 	return active_fruits.filter(func(fruit): return fruit.is_on_ground())

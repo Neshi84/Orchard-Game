@@ -1,5 +1,7 @@
 extends Node2D
 
+signal landed(at: Vector2)
+
 ## Fixed wood, fruit and instrument dial sit behind the animated brasswork.
 const Hopper = preload("res://scripts/FruitHopper.gd")
 const INK := Color("#351c10")
@@ -68,6 +70,7 @@ func send_to_barrel(kind: StringName, end: Vector2) -> void:
 		fruit.modulate.a = 1.0 - smoothstep(0.78, 1.0, t)
 	var toss := fruit.create_tween()
 	toss.tween_method(arc, 0.0, 1.0, 0.38)
+	toss.tween_callback(landed.emit.bind(end))
 	toss.tween_callback(fruit.queue_free)
 
 

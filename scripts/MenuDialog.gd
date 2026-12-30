@@ -33,6 +33,7 @@ func _ready() -> void:
 		label.add_theme_font_size_override("font_size", 43 if caption == heading else 25)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		content.add_child(label)
+	_add_options(panel, content)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 24)
@@ -44,6 +45,9 @@ func _ready() -> void:
 		var accept := preload("res://scripts/MenuButton.gd").new(confirm_text)
 		row.add_child(accept)
 		accept.pressed.connect(confirmed.emit)
+
+func _add_options(_panel: Panel, _content: VBoxContainer) -> void:
+	pass
 
 func open() -> void:
 	show()

@@ -34,6 +34,7 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
+	OS.delay_msec(100)
 	if ok:
 		print("Robot V2 styles, drives, opt-in, fallback, mirrored pickups and pending mounts passed")
 	quit(0 if ok else 1)

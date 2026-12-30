@@ -102,7 +102,7 @@ getting comfortable with early since it scales well as scenes multiply.
 
 - Swap the color-tint rot effect for an actual second sprite frame/texture.
 - Add a `Label` over the Still to show total bottles produced.
-- Add sound effects on collect / ferment-start / bottle-spawn.
+- Review the [workshop mix](../docs/AUDIO_DESIGN.md) when changing production timing.
 - Give the Barrel a rejection animation (shake) when clicked while full/fermenting.
 - Turn the magic numbers (capacity, times) into an exported `GameConfig` resource
   so you can tune the economy without touching code.

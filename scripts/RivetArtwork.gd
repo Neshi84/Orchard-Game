@@ -1,5 +1,8 @@
 extends Node2D
 
+signal idle_started(greeting: bool)
+signal extending
+
 ## All pivots are in game pixels, facing right with the origin between the boots.
 const PARTS := preload("res://assets/rivet.png")
 const BOILER := Rect2(208, 12, 551, 484)
@@ -294,7 +297,10 @@ func _shoulder(side := 1.0) -> Vector2:
 
 func _idle_pose(delta: float) -> void:
 	var free := not _moving and not working and not boost.active and _tuck == 0.0
+	var waiting := idle.gesture < 0
 	idle.tick(delta, free)
+	if waiting and idle.gesture >= 0:
+		idle_started.emit(idle.gesture == IdleGestures.GREET)
 	_moving = false
 	_nod = 0
 	_nap = 0
@@ -475,6 +481,7 @@ func reach_for(point: Vector2) -> void:
 	motion.parallel().tween_property(self, "claw", Vector2(78, -106), 0.26)
 	motion.tween_callback(steam.restart)
 	# Each sleeve slides to its stop before the next one extends.
+	motion.tween_callback(extending.emit)
 	for stop in [0.34, 0.67, 1.0]:
 		motion.tween_property(self, "claw", Vector2(78, -106).lerp(goal, stop), 0.17)
 	motion.tween_property(self, "grip", 1.0, 0.13)

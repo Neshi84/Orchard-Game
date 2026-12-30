@@ -1,5 +1,10 @@
 extends Node2D
 
+signal tool_action(action: StringName, at: Vector2)
+signal travelling
+signal airborne
+var _travelled := 0.0
+
 ## A frame runs the task supplied by its right arm. Tasks own target
 ## selection and contact, while the frame owns time, motion and reservations.
 const Gear = preload("res://scripts/assembly/RobotGear.gd")
@@ -98,7 +103,14 @@ func reserves(fruit: Node2D) -> bool:
 	return task.reserves(fruit)
 
 func move_step(delta: float) -> bool:
-	return motion.walk(self, walk_speed * _stride_speed * artwork.boost.speed * delta)
+	var before := position.x
+	var moving := motion.walk(self, walk_speed * _stride_speed * artwork.boost.speed * delta)
+	_travelled += absf(position.x - before)
+	if _travelled >= 72.0:
+		_travelled = fmod(_travelled, 72.0)
+		if artwork.altitude < 1.0:
+			travelling.emit()
+	return moving
 
 func cancel_target() -> void:
 	_target = null
@@ -114,7 +126,13 @@ func take_fruit(fruit: Node2D) -> bool:
 	# Vacuum sweeps take extra fruit synchronously. Each needs its own slot.
 	if not hopper.has_claim(crew_id) and not hopper.reserve(crew_id):
 		return false
-	return fruit._get_collected(accept_pickup)
+	var ground: bool = fruit.is_on_ground()
+	var at := fruit.global_position
+	if not fruit._get_collected(accept_pickup):
+		return false
+	if ground:
+		tool_action.emit(&"sweep" if attachment == "vacuum" else &"pluck", at)
+	return true
 
 func _seek() -> void:
 	# Clear even a freed fruit reference before checking capacity or aiming the rig.
@@ -144,6 +162,8 @@ func _physics_process(delta: float) -> void:
 	if _flight:
 		var arrival := absf(motion.destination - global_position.x) / walk_speed if is_instance_valid(_target) else INF
 		var height := _flight.tick(delta, arrival, _busy, artwork.idle.gesture >= 0)
+		if artwork.altitude == 0.0 and height > 0.0:
+			airborne.emit()
 		if height != artwork.altitude:
 			_set_altitude(height)
 	if not available:

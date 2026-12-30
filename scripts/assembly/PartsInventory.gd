@@ -1,6 +1,7 @@
 extends RefCounted
 
 signal changed
+signal part_moved
 
 const Catalog = preload("res://scripts/assembly/RobotCatalog.gd")
 const Attachments = preload("res://scripts/assembly/AttachmentCatalog.gd")
@@ -59,6 +60,7 @@ func install(id: String, socket: String, source := -1) -> bool:
 	cells[index] = ""
 	mounted[id] = true
 	fresh.erase(id)
+	part_moved.emit()
 	changed.emit()
 	return true
 
@@ -78,6 +80,7 @@ func store(id: String, index: int, source := -1) -> bool:
 		cells[source] = cells[index]
 	cells[index] = id
 	fresh.erase(id)
+	part_moved.emit()
 	changed.emit()
 	return true
 

@@ -24,6 +24,8 @@ func _run() -> void:
 	if current_scene:
 		current_scene.queue_free()
 	await process_frame
+	# The fixed-step scene can finish before the audio thread releases the grove loop.
+	OS.delay_msec(100)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 	if ok:

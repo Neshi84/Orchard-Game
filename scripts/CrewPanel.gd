@@ -116,6 +116,7 @@ func _cycle(step: int) -> void:
 	_refresh()
 
 func _change(index: int, zone: bool) -> void:
+	crew.game.feedback.play(&"press")
 	var job := crew.job(selected)
 	crew.assign(selected, job.mode if zone else index, index if zone else job.area)
 	_refresh()

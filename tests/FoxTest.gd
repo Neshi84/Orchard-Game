@@ -39,6 +39,7 @@ func _run() -> void:
 	assert(draws[0] > 0)
 	game.queue_free()
 	await process_frame
+	OS.delay_msec(100)
 	if success:
 		print("Fox animation and interrupted hunt tests passed")
 	quit(0 if success else 1)

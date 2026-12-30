@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/BottlingStation.gd" id="1_press"]
+[ext_resource type="Texture2D" path="res://assets/bottling_station.png" id="2_sheet"]
+[ext_resource type="Shader" path="res://assets/still_pour.gdshader" id="3_stream"]
+
+[sub_resource type="ShaderMaterial" id="Material_stream"]
+shader = ExtResource("3_stream")
+
+[node name="BottlingStation" type="Node2D"]
+texture_filter = 4
+script = ExtResource("1_press")
+
+[node name="Inlet" type="Sprite2D" parent="."]
+position = Vector2(-64.82, -54.5)
+scale = Vector2(0.265, 0.265)
+texture = ExtResource("2_sheet")
+region_enabled = true
+region_rect = Rect2(1243, 730, 124, 130)
+
+[node name="Piston" type="Sprite2D" parent="."]
+position = Vector2(0, -31)
+scale = Vector2(0.138, 0.138)
+texture = ExtResource("2_sheet")
+offset = Vector2(0, -161)
+region_enabled = true
+region_rect = Rect2(821, 84, 230, 332)
+
+[node name="Housing" type="Polygon2D" parent="."]
+position = Vector2(-83, -121.5)
+scale = Vector2(0.18, 0.18)
+texture = ExtResource("2_sheet")
+polygon = PackedVector2Array(50, 35, 708, 35, 708, 427, 412, 427, 412, 978, 50, 978)
+
+[node name="Instruments" type="Node2D" parent="Housing"]
+
+[node name="BottleSpawnPoint" type="Marker2D" parent="."]
+position = Vector2(0, 51.9)
+scale = Vector2(1.05, 1.05)
+
+[node name="PourStream" type="ColorRect" parent="."]
+visible = false
+z_index = 2
+material = SubResource("Material_stream")
+offset_left = -4.5
+offset_right = 4.5
+mouse_filter = 2

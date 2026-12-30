@@ -69,6 +69,7 @@ func execute(target: Fruit) -> void:
 			var crop := _ripe_crop(tree)
 			if not crop.is_empty():
 				tree.rattle(art.rate)
+				robot.tool_action.emit(&"shake", tree.global_position)
 				if _bucket:
 					# Reserve the extra catches together before any fruit detaches.
 					var limit: int = 1 + robot.hopper.reserve(robot.crew_id, crop.size() - 1)
@@ -91,6 +92,7 @@ func execute(target: Fruit) -> void:
 	# A wrist swap during the reach cancels the pick. Already-held fruit
 	# finishes its pickup before the next job starts.
 	if robot.task == self and is_instance_valid(target) and valid(target) and target.try_pick():
+		robot.tool_action.emit(&"pluck", target.global_position)
 		robot.holding = true
 		await art.stow(target)
 		robot.take_fruit(target)

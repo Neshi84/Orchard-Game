@@ -5,11 +5,9 @@
 [ext_resource type="Texture2D" uid="uid://bxqv6elf3hx7x" path="res://assets/furnace_fire_spritesheet.png" id="4_177eh"]
 [ext_resource type="Texture2D" uid="uid://lcqw7eqaktil" path="res://assets/godot_gauge_spritesheet.png" id="4_cf84v"]
 [ext_resource type="Script" uid="uid://jm78wrhk6n0s" path="res://scripts/CopperWorkshop.gd" id="5_workshop"]
-[ext_resource type="Shader" path="res://assets/still_pour.gdshader" id="6_pour"]
+[ext_resource type="PackedScene" path="res://scenes/BottlingStation.tscn" id="6_press"]
 [ext_resource type="PackedScene" path="res://scenes/PlumBrandyBottle.tscn" id="7_plum_bottle"]
 [ext_resource type="PackedScene" path="res://scenes/PearSchnappsBottle.tscn" id="8_pear_bottle"]
-[ext_resource type="AudioStream" path="res://assets/audio/liquid_pour.wav" id="9_pour_sound"]
-[ext_resource type="AudioStream" path="res://assets/audio/bottle_clink.wav" id="11_clink_sound"]
 [ext_resource type="PackedScene" path="res://scenes/BenchConveyor.tscn" id="12_conveyor"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_cf84v"]
@@ -160,9 +158,6 @@ point_count = 2
 offsets = PackedFloat32Array(0, 0.15, 0.55, 1)
 colors = PackedColorArray(1, 1, 1, 0.45, 1, 1, 1, 0.85, 1, 1, 1, 0.6, 1, 1, 1, 0)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_pour"]
-shader = ExtResource("6_pour")
-
 [sub_resource type="Gradient" id="Gradient_furnace_glow"]
 offsets = PackedFloat32Array(0, 0.45, 1)
 colors = PackedColorArray(1, 0.4, 0.08, 0.44, 1, 0.31, 0.04, 0.22, 1, 0.26, 0.02, 0)
@@ -194,31 +189,12 @@ position = Vector2(-82, -14)
 scale = Vector2(0.3, 0.3)
 sprite_frames = SubResource("SpriteFrames_sdlpt")
 
+[node name="BottlingStation" parent="." instance=ExtResource("6_press")]
+position = Vector2(180, 0)
+
 [node name="Conveyor" parent="." instance=ExtResource("12_conveyor")]
 visible = false
-
-[node name="BottleSpawnPoint" type="Marker2D" parent="." unique_id=2088601632]
-position = Vector2(121.8, 51.9)
-scale = Vector2(1.05, 1.05)
-
-[node name="PourStream" type="ColorRect" parent="."]
-visible = false
-z_index = 2
-material = SubResource("ShaderMaterial_pour")
-offset_left = 117.3
-offset_top = -26.1
-offset_right = 126.3
-offset_bottom = 1.0
-mouse_filter = 2
-
-[node name="PourSound" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("9_pour_sound")
-volume_db = -7.0
-
-[node name="BottlePickupSound" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("11_clink_sound")
-volume_db = -10.0
-max_polyphony = 2
+position = Vector2(147, 0)
 
 [node name="FurnaceFire" type="AnimatedSprite2D" parent="." unique_id=1620229000]
 visible = false

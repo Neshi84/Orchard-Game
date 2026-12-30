@@ -18,7 +18,7 @@ const BODY := Rect2(157, 461, 443, 138)
 const BAND := Rect2(183, 425, 393, 51)
 const COLLAR := Rect2(141, 716, 457, 84)
 const HEARTH := Rect2(141, 800, 457, 247)
-const SIDE := Rect2(917, 345, 317, 355)
+const SIDE := Rect2(917, 345, 231, 355)
 const BENCH := Rect2(709, 728, 647, 316)
 const INK := Color("#391606")
 
@@ -192,13 +192,13 @@ func _draw() -> void:
 		_bezel(center + BADGE_OFFSET, amount)
 		_draw_port(center + PORT_OFFSET, amount, i == _pouring_port)
 
-	# Both bench styles share the same oak worktop.
-	var wood := BENCH
+	# Retain the oak under the cooler. The conveyor replaces the right-hand top.
 	if _clockwork:
-		wood.size.y = 105
-	draw_texture_rect_region(SHEET, Rect2(-25, 40, 242, wood.size.y * 0.308), wood)
+		draw_texture_rect_region(SHEET, Rect2(-25, 40, 196, 32), Rect2(709, 728, 524, 105))
+	else:
+		draw_texture_rect_region(SHEET, Rect2(-25, 40, 242, 97.33), BENCH)
 	if not _tank_capacity:
-		draw_texture_rect_region(SHEET, Rect2(-8, -128, 149, 186), SIDE)
+		draw_texture_rect_region(SHEET, Rect2(-8, -128, 108.6, 186), SIDE)
 
 func _draw_port(mouth: Vector2, amount: float, pouring: bool) -> void:
 	# Scale around the cap so the beak lines up at every upgrade level.
