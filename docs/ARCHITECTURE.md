@@ -13,7 +13,7 @@ Paths below are relative to `scripts/` unless a directory is given. Scene files 
 | `Tree.gd`, `Fruit.gd` | Spawn points and fruit lifecycle. Collection goes through Game's routing callback, which can refuse a pickup. |
 | `Barrel.gd`, `Pip.gd`, `Still.gd` | Batch state, delivery coordination and processing slots. CopperWorkshop, CrystalTank and PipArtwork provide visuals. Bottle and BottleCrate handle manual collection and the original conveyor. |
 | `BottlingStation.gd`, `BenchConveyor.gd`, `ConveyorArtwork.gd` | Press cycle, physical bottle handoff and modular belt rendering. Still owns batch reservations and enables the arm in Game.tscn. |
-| `PackingArm.gd`, `PackingDock.gd`, `robots/Forklift.gd` | Gripper motion, crate count and forklift pickup. |
+| `PackingArm.gd`, `PackingDock.gd`, `robots/Forklift.gd`, `Warehouse.gd` | Gripper motion, crate count, pickup trip and warehouse shutter. |
 | `BottleInventory.gd`, `CrateInspect.gd` | The inventory sign and paused shelf read `Game.bottle_counts`, already saved as `stock`. Pickups update the sign without disturbing crate animations. Shipping and restoration update the sign and the starter crate. The upgraded dock counts arm releases separately. CrateInspect leaves loose bottles clickable. |
 | `OrchardOrder.gd`, `OrderPicker.gd`, `OrderScroll.gd` | Offers and progress use the inventory's bottle artwork. `OrchardOrder.ship` checks and deducts shared stock. Game handles regular sales. `assembly/SpecialOrders.gd` maintains the request counter, requirements and queue. `WorkshopProgress.claim_part` spends bottles and advances the queue before the reward triggers a save. |
 | `Pig.gd`, `Hedgehog.gd`, `Fox.gd` | Visitor behavior. Game schedules visits and handles squirrels. Pigsty and FoxDen own home rewards. FoxRig and AnimalAnimationMesh handle animation. |
@@ -53,7 +53,7 @@ The ready queue holds slot IDs until collection. A batch's `quantity` includes a
 
 The belt advances one bottle to the stop and emits `indexed`, releasing the nozzle. The gripper takes the bottle at its mouth marker and clears the stop during the lift. Releasing it increments `PackingDock.packed` and emits `Bottle.collected`, which debits the queue head and credits Game's shared stock. The front board masks the glass until the bottle node is freed. Shipping and loose pickups leave the dock alone.
 
-At capacity the dock blocks the next grip. A temporary forklift approaches, reparents the same crate to its carriage and lifts it. Arrival time is independent of camera position. Once the load clears the dock, the replacement crate settles and emits `available` so the arm can resume. The truck frees itself and its load outside the viewport. It never joins the crew or owns stock.
+At capacity the dock blocks the next grip. BottleCrate references the eastern Warehouse in Game.tscn. The temporary forklift runs one pausable tween for the shutter, both drives and the lift. It emits `departed` as the shutter clears and `engaged` after reparenting the actual crate. Once the load clears the dock, the replacement crate settles and emits `available` so the arm can resume. The truck and its load are freed only after the shutter closes. Nothing depends on viewport visibility. A saved full dock restarts the trip on load. The warehouse owns no stock or crew slots.
 
 The station save stores outstanding batches in delivery order and the dock count as `packed`. An in-flight head resumes at the nozzle. Later uncredited bottles refill in sequence. Older saves without the counter start with an empty dock and preserve their stock. A full counter restarts pickup without crediting inventory. Once the replacement arrives, the departing truck is cosmetic and is omitted on reload.
 
@@ -85,7 +85,7 @@ Use the [development commands](DEVELOPMENT.md#local-commands) with the correspon
 | Sound sliders, persistence, pause navigation, rewards, robot variants and resumed filling | AudioSettingsTest |
 | Startup, saves, crew, shared order stock and reward deductions | StartupTest, OrchardTest |
 | Bottle inventory, crate and keyboard input, order deductions and saved surplus | BottleInventoryTest |
-| Press stroke and pause for each bottle shape, hand collection, belt lengths, purchase with waiting glass, blocked line, gripper pause, tank transfer, partial saves, full crate dispatch, shipping, camera tracking and direct drop | PackingTest |
+| Press stroke and pause for each bottle shape, hand collection, belt lengths, purchase with waiting glass, blocked line, gripper pause, tank transfer, partial saves, full crate dispatch, shipping, warehouse view, off-camera return, shutter closure and direct drop | PackingTest |
 | Workshop, fruit request migration, equipment and legacy robots | WorkshopTest, RobotGearTest, ModularRivetTest |
 | Skin and drive selection, Bee flight and landing, locked upgrades, crew portraits, save fallback and tool swaps during harvest | RobotSkinTest |
 | Right arm, bucket, engine and tracks slot conflicts | `--gut` · [test_robot_gear.gd](../tests/unit/test_robot_gear.gd) |

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Source pixel coordinates are embedded in the rig and its animation clips.
 SHEETS = {
     "bottling_station.png": (1536, 1024),
+    "warehouse.png": (1312, 1199),
     "rivet.png": (1920, 819),
     "robot_helper_kettle.png": (1312, 1199),
     "robot_domes.png": (1536, 1024),

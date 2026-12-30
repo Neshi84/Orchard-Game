@@ -25,6 +25,7 @@
 [ext_resource type="Texture2D" path="res://assets/hedgehog_stump.png" id="28_stump"]
 [ext_resource type="Texture2D" path="res://assets/bottle_crate.png" id="17_crate"]
 [ext_resource type="Script" path="res://scripts/BottleCrate.gd" id="18_crate_script"]
+[ext_resource type="Script" path="res://scripts/Warehouse.gd" id="42_warehouse"]
 [ext_resource type="Script" path="res://scripts/CrateInspect.gd" id="41_inspect"]
 [ext_resource type="Script" uid="uid://b2q4asmeq7lpd" path="res://scripts/OrderScroll.gd" id="19_order_scroll"]
 [ext_resource type="Script" uid="uid://b8pgxg0a8txyv" path="res://scripts/OrderPicker.gd" id="27_order_picker"]
@@ -252,10 +253,17 @@ position = Vector2(453, 988)
 [node name="Pip" parent="." instance=ExtResource("25_pip")]
 position = Vector2(1180, 765)
 
-[node name="BottleCrate" type="Node2D" parent="."]
+[node name="Warehouse" type="Node2D" parent="."]
+position = Vector2(3570, 980)
+z_index = -6
+texture_filter = 4
+script = ExtResource("42_warehouse")
+
+[node name="BottleCrate" type="Node2D" parent="." node_paths=PackedStringArray("warehouse")]
 position = Vector2(1832, 943)
 z_index = 2
 script = ExtResource("18_crate_script")
+warehouse = NodePath("../Warehouse")
 
 [node name="Sprite2D" type="Sprite2D" parent="BottleCrate"]
 scale = Vector2(0.106, 0.106)

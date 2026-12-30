@@ -82,7 +82,7 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(path)
 	if ok:
-		print("Packing queue, grip, forklift, orders, saves and original conveyor passed")
+		print("Packing queue, grip, warehouse round trip, orders, saves and original conveyor passed")
 	quit(0 if ok else 1)
 
 
@@ -242,6 +242,12 @@ func _test_forklift() -> bool:
 	game.bottle_counts.pear = 17
 	station.restore(legacy)
 	assert(game.bottle_crate.dock.packed == 0)
+	var bay = game.bottle_crate.warehouse
+	assert(bay.shutter.position.y == 0.0)
+	game.gold = game.sapling_cost
+	assert(not game.plant_tree(&"pear", bay.global_position.x))
+	assert(not game.plant_tree(&"pear", 3290))
+	assert(game.planting_error(2130).is_empty() and game.planting_error(2700).is_empty())
 	assert(station.start_distilling(65, &"plum"))
 	for i in 1500:
 		await process_frame
@@ -249,6 +255,7 @@ func _test_forklift() -> bool:
 			break
 	assert(game.bottle_crate.dock.packed == 11 and not game.bottle_crate.dock.busy)
 	assert(not is_instance_valid(game.bottle_crate.dock.forklift))
+	assert(bay.shutter.position.y == 0.0)
 	await _reload()
 	assert(game.bottle_crate.dock.packed == 11 and station.pending_units(&"plum") == 2)
 	for i in 200:
@@ -259,10 +266,19 @@ func _test_forklift() -> bool:
 	assert(is_instance_valid(game.bottle_crate.dock.forklift))
 	# A save while the truck is on its way keeps the full crate, with no extra credit.
 	await _reload()
-	game._camera.pan_to(960)
+	bay = game.bottle_crate.warehouse
+	game.get_node("UI").find_child("WarehouseView", true, false).pressed.emit()
 	var dock = game.bottle_crate.dock
 	var truck = dock.forklift
 	var load_case = dock.crate
+	var parked: Vector2 = truck.position
+	assert(parked.x > 1500 and bay.BAY.has_point(bay.to_local(truck.global_position)))
+	var east: float = game._camera.world_right
+	assert(game._camera.position.x + 960 == east)
+	var eave: float = bay.global_position.x + (bay.FACADE.get_width() - bay.SILL.x) * bay.ART_SCALE
+	assert(eave > east - 50 and eave < east)
+	await _frames(12)
+	assert(truck.position == parked and bay.shutter.position.y < 0)
 	assert(dock.busy and dock.packed == 12)
 	assert(game.bottle_counts.plum == 12 and station.pending_units(&"plum") == 1)
 	for i in 100:
@@ -273,14 +289,20 @@ func _test_forklift() -> bool:
 	game.current_order = OrchardOrder.new("Sale", {&"plum": 3}, 0)
 	game._ship_order()
 	var at: Vector2 = truck.position
+	var door_y: float = bay.shutter.position.y
 	await _frames(25)
 	assert(paused and truck.position == at and dock.packed == 12 and game.bottle_counts.plum == 9)
+	assert(bay.shutter.position.y == door_y)
 	game.order_picker.cards[0].action.pressed.emit()
+	await _frames(55)
+	assert(truck.position.x > 0 and truck.position.x < parked.x)
+	assert(bay.shutter.position.y == -bay.BAY.size.y and load_case.get_parent() == dock)
 	for i in 360:
 		await process_frame
 		if load_case.global_position.y < dock.global_position.y - 40:
 			break
 	assert(load_case.get_parent() == truck.carriage and dock.busy)
+	assert(truck.position.is_zero_approx() and load_case.global_transform.x.x > 0)
 	assert(load_case.global_position.y < dock.global_position.y - 40)
 	for i in 120:
 		await process_frame
@@ -288,14 +310,20 @@ func _test_forklift() -> bool:
 			break
 	assert(not dock.busy and dock.packed == 0 and dock.crate != load_case and belt.arm.busy)
 	assert(is_instance_valid(truck) and load_case.get_parent() == truck.carriage)
-	# Follow the load into the west orchard. Don't discard it at the original camera edge.
+	# A pan away must not delete the returning load or leave the shutter open.
+	assert(truck.position.x > 136 and truck.position.x < parked.x)
+	game._camera.pan_to(-960)
 	for i in 235:
-		game._camera.pan_to(960 - 8.0 * i)
 		await process_frame
-	assert(is_instance_valid(truck) and load_case.global_position.x < 0)
-	assert(game.bottle_counts.plum == 10 and dock.packed == 1)
-	await _frames(280)
+		if bay.shutter.position.y > -bay.BAY.size.y:
+			break
+	assert(is_instance_valid(truck) and truck.position.is_equal_approx(parked))
+	assert(load_case.get_parent() == truck.carriage and bay.BAY.has_point(bay.to_local(load_case.global_position)))
+	assert(bay.shutter.position.y < 0 and truck.carriage.position.is_zero_approx())
+	await _frames(65)
+	assert(bay.shutter.position.y == 0.0)
 	assert(not is_instance_valid(truck) and not is_instance_valid(load_case))
+	assert(game.bottle_counts.plum == 10 and dock.packed == 1)
 	assert(station.pending_units(&"plum") == 0 and game.bottle_counts.pear == 17)
 	await _reload()
 	return game.bottle_crate.dock.packed == 1 and game.bottle_counts.plum == 10

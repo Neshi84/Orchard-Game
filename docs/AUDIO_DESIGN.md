@@ -15,8 +15,8 @@ Open [AudioPreview.tscn](../tools/AudioPreview.tscn) and press **F6**. Listen at
 | 0–3 s | Wind and one bird in the canopy. Rivet closes the tree claw on the left. The blue hopper lamp answers after the stow motion. |
 | 3–5 s | Fruit arcs into the barrel. The softer wood sound lands at the rim. The first fill starts at the nozzle on the right. |
 | 5–8 s | The second fill overlaps the arm taking the first bottle. The fingers open and the glass settles behind the board at 11/12. |
-| 9–12 s | The next release turns the counter green. Listen for a second, lower fastening action and the forklift crossing from the left. |
-| 12–16 s | Forks engage, the loaded mast rises, the motor reverses and a replacement crate settles. The orchard becomes audible again. |
+| 9–13 s | The next release turns the counter green. The preview follows the forklift as the warehouse opens on the right. The motor starts when the shutter clears. |
+| 13–19 s | Forks engage, the loaded mast rises, the motor reverses and a replacement crate settles. The truck backs into the warehouse and the shutter closes. |
 
 The preview supplies one ripe apple and two bottles already in the queue, starting at 10/12. These are independent jobs. Rivet has **no delivery trip**. A pick and a successful stock receipt have different meanings. The barrel receives the apple later. The forklift never credits or spends bottles. No clock, saved field or production delay depends on an audio clip.
 

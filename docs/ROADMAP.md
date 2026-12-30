@@ -6,7 +6,7 @@ Check Git before starting a new session. The [game design](GAME_DESIGN.md) descr
 
 - Bounded panoramic world, camera controls, planting and selling, animal homes, fertilizer, den finds and order-driven progression.
 - Expandable racks, coordinated Pip deliveries, segment ports, tank storage and a dedicated bottling press.
-- Modular conveyor, fixed packing arm and 12-bottle crates with automated forklift pickup. Turn off the Still override in `Game.tscn` to compare with the longer direct-drop belt.
+- Modular conveyor, fixed packing arm and 12-bottle crates with automated forklift pickup from the eastern warehouse. Turn off the Still override in `Game.tscn` to compare with the longer direct-drop belt.
 - Modular Rivet, assembly rewards, customization, crew assignments, legacy migrations, animated head variants and rendering optimizations.
 - Workshop spacing and close controls, pause/save, debug actions and standalone regression tests.
 - Studio splash, animated orchard menu, save checks, fresh-start confirmation and StartupTest.

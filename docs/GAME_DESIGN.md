@@ -8,7 +8,7 @@ The studio splash leads to Continue, New Game and Settings. Settings and the pau
 
 A fresh orchard has zero gold, three mature trees (apple, plum, pear), two Rivets, Pip and three barrels. Choose an order, gather fruit, collect finished bottles and ship the requested stock. Spend gold on planting, equipment and robot tools. Regular deliveries also unlock workshop requests.
 
-The camera spans three fixed screen widths. Pan with A/D, arrow keys or middle drag. F toggles following. The middle holds the starting orchard and equipment. Trees can expand into available space on either side. Crew zones filter work by tree position.
+The camera spans three fixed screen widths. Pan with A/D, arrow keys or middle drag. F toggles following. The middle holds the starting orchard and equipment. **View warehouse** pans to the eastern screen, where the warehouse stands at the far right. Trees can grow between the workshop and the warehouse. Crew zones filter work by tree position.
 
 - A normal sapling costs 5 gold and grows for 30 seconds. Placement checks 260 pixels between tree centers, world edges, animal homes and the reserved workshop footprint. Only planted trees can be sold (3 gold). Active harvesting can block a sale.
 - Sunburst saplings are earned apples with 1.5× spawn frequency. Fertilizer doubles a tree's spawn clock for 30 seconds.
@@ -49,9 +49,9 @@ The cooler feeds the orange bottling press through a short pipe. The press is in
 
 Buy **Conveyor** for 5 gold to fit the belt and packing arm together. If a bottle is already waiting, it goes first. The cork seats as the bottle leaves the press. The belt stops for pickup and the next bottle can fill while the arm works. The shoulder light is dim at rest and gold while working. Orange lights mark a wait for space. The line resumes automatically.
 
-Each bottle enters inventory when the claw releases it. A counter on the wooden crate shows how many bottles the arm has packed. At **12/12** the counter turns green and a blue forklift drives in, lifts the crate and reverses away. The next bottle can wait at the end of the belt. Packing resumes as soon as the replacement crate is in place.
+Each bottle enters inventory when the claw releases it. At **12/12** the crate counter turns green and the warehouse shutter rolls up. A blue forklift drives left to the dock, lifts the full crate and backs across the eastern orchard. It lowers the crate inside the warehouse before the shutter closes. The camera stays under player control.
 
-Click the crate to check inventory. You can ship individual bottles at any time. Shipping, recovered bottles and the forklift leaving the screen have no effect on the packing counter.
+The next bottle can wait at the end of the belt. Packing resumes as soon as the replacement crate is in place, while the forklift is still returning. Click the crate to check inventory. Shipping and recovered bottles have no effect on the packing counter. The warehouse has no separate stock or upgrade cost.
 
 ## Orders and progression
 

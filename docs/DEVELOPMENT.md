@@ -16,7 +16,7 @@ The 27 December 2026 audit covered the working tree at `2da32ef`, including pend
 | 1 · Godot CLI and [test runner](../tools/check.py) | Repeatable startup, focused and full checks with timeout and log checks | Low. Keep the test naming and completion convention. Recheck the version guard at engine upgrades. |
 | 1 · [Contributor guide](../AGENTS.md) and six focused skills | Load the relevant workflow on demand | Low. Update ownership paths when moving code. |
 | 2 · [Orchard probe](../tools/OrchardProbe.gd) | Reproduce small, expanded and crowded scenes without hand-editing saves | Medium. It uses internal scene methods. Recheck fixtures after changing world placement, kits or startup. |
-| 2 · [Python asset checks](../tools/assets.py) and existing [wheel baker](../tools/BakeClockwork.gd) | Detect sheet drift, map uniform frames and preserve the original lighting | Low. Maintain five sheet contracts and visually review rebakes. |
+| 2 · [Python asset checks](../tools/assets.py) and existing [wheel baker](../tools/BakeClockwork.gd) | Detect sheet drift, map uniform frames and preserve the original lighting | Low. Maintain the sprite dimension checks and visually review rebakes. |
 | 2 · EditorConfig and Git attributes | Match existing indentation and protect binary assets from text conversion | Low. Classify new source formats as they appear. |
 | 2 · [GUT 9.7.1](https://github.com/bitwes/Gut#version-links) | Fast, isolated equipment tests with assertion-level diagnostics | Medium. Review the addon version and archive checksum at each upgrade. |
 | 2 · [gdtoolkit 4.8.0](https://pypi.org/project/gdtoolkit/4.8.0/) | Review touched scripts without rewriting them | Low. Check parser compatibility and the pinned regex wheel when upgrading Python. |

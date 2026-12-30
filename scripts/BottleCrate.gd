@@ -1,6 +1,7 @@
 extends Node2D
 
 const PackingDock = preload("res://scripts/PackingDock.gd")
+@export var warehouse: Node2D
 var dock: PackingDock
 var _next_slot := 0
 
@@ -22,7 +23,7 @@ func install_dock(count: int) -> void:
 	dock = PackingDock.new()
 	dock.position = Vector2(12, 26)
 	add_child(dock)
-	dock.setup(count)
+	dock.setup(count, warehouse)
 	$Inspect.position = Vector2(-48, -51)
 	$Inspect.size = Vector2(120, 77)
 

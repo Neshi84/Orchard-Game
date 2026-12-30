@@ -22,7 +22,8 @@ func _run() -> void:
 	assert(den_x > game.pigsty.global_position.x and den_x < game.hedgehog_home.global_position.x)
 	game.gold = game.sapling_cost
 	assert(game.planting_error(den_x + 150) == "Too close to the fox den")
-	assert(game.planting_error(-760).is_empty() and game.planting_error(3585).is_empty())
+	assert(game.planting_error(-760).is_empty() and game.planting_error(3100).is_empty())
+	assert(game.planting_error(3585) == "Too close to the warehouse")
 	var success: bool = await _hunt(game, false) and await _hunt(game, true)
 	game._camera.pan_to(960)
 	game.fox_den.lanterns = 3

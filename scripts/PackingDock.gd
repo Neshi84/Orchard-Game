@@ -7,15 +7,18 @@ signal placed(full: bool)
 signal dispatched(truck: Node2D)
 
 const Forklift = preload("res://scripts/robots/Forklift.gd")
+const Warehouse = preload("res://scripts/Warehouse.gd")
 const CAPACITY := 12
 
 var packed := 0
 var busy := false
 var crate: Case
 var forklift: Forklift
+var _warehouse: Warehouse
 
 
-func setup(count: int) -> void:
+func setup(count: int, warehouse: Warehouse) -> void:
+	_warehouse = warehouse
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_new_crate(clampi(count, 0, CAPACITY))
 	if packed == CAPACITY:
@@ -57,7 +60,7 @@ func _call_forklift() -> void:
 	forklift = Forklift.new()
 	add_child(forklift)
 	forklift.dock_clear.connect(_exchange, CONNECT_ONE_SHOT)
-	forklift.collect(crate)
+	forklift.collect(crate, _warehouse)
 	dispatched.emit(forklift)
 
 

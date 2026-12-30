@@ -272,13 +272,23 @@ func _setup_world_navigation() -> void:
 	help.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
 	help.add_theme_constant_override("outline_size", 5)
 	controls.add_child(help)
+	var views := HBoxContainer.new()
+	controls.add_child(views)
 	var follow_button := Button.new()
 	follow_button.text = "Follow robot (F)"
+	follow_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	follow_button.focus_mode = Control.FOCUS_NONE
 	follow_button.pressed.connect(func():
 		_camera.follow_target()
 	)
-	controls.add_child(follow_button)
+	views.add_child(follow_button)
+	var warehouse_button := Button.new()
+	warehouse_button.name = "WarehouseView"
+	warehouse_button.text = "View warehouse"
+	warehouse_button.focus_mode = Control.FOCUS_NONE
+	warehouse_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	warehouse_button.pressed.connect(func(): _camera.pan_to(bottle_crate.warehouse.global_position.x))
+	views.add_child(warehouse_button)
 	var shop := SaplingShop.new()
 	$UI.add_child(shop)
 	shop.setup(self, controls, _camera)
@@ -334,9 +344,11 @@ func planting_error(x: float, sunburst := false) -> String:
 		return "Too close to the fox den"
 	if absf(x - hedgehog_home.position.x) < TREE_SPACING:
 		return "Too close to the hedgehog's stump"
-	# Reserve the entire rack and workshop, including future upgrades.
+	# Keep the workshop and loading bay clear. The road runs in front of the trees.
 	if x > platforms.position.x - 218.0 - TREE_CLEARANCE and x < bottle_crate.position.x + 67.0 + TREE_CLEARANCE:
 		return "Too close to the workshop"
+	if bottle_crate.warehouse.blocks_tree(x, TREE_CLEARANCE):
+		return "Too close to the warehouse"
 	for tree in trees:
 		if absf(tree.position.x - x) < TREE_SPACING:
 			return "Too close to another tree"

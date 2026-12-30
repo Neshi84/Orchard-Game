@@ -243,7 +243,7 @@ func _line(arm, dock) -> void:
 
 
 func _dispatch(truck) -> void:
-	play(&"approach", truck.global_position, truck)
+	truck.departed.connect(func(): play(&"approach", truck.global_position, truck), CONNECT_ONE_SHOT)
 	truck.engaged.connect(func(): play(&"lift", truck.global_position, truck), CONNECT_ONE_SHOT)
 
 

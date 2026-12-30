@@ -16,7 +16,7 @@ func _ready() -> void:
 		set_process_unhandled_key_input(false)
 		# Give Movie Maker a quiet tail and let the mixer release the looping stream.
 		var end := create_tween()
-		end.tween_interval(16.55)
+		end.tween_interval(18.25)
 		end.tween_property(mix.breeze, "volume_db", -76.0, 0.95)
 		end.tween_callback(mix.breeze.stop)
 		end.tween_interval(0.5)
@@ -62,6 +62,8 @@ func replay(baseline: bool) -> void:
 	setup.packed = 10
 	setup.batches = [{"slot": 0, "kind": &"apple", "amount": 2, "left": 4.65}]
 	game.still.restore(setup)
+	# Only the listening demo follows the forklift across both screens.
+	game.bottle_crate.dock.dispatched.connect(game._camera.preview)
 	if baseline:
 		_original()
 		print("Original audio. R for the workshop, B for the original.")
